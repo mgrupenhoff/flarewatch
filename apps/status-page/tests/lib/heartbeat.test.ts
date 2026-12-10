@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import type { HeartbeatState, StatusView } from '@flarewatch/shared';
+import type { HeartbeatSchedule, HeartbeatState, StatusView } from '@flarewatch/shared';
 import { deriveHeartbeat, mergeHeartbeatRuns, runLatenessSec } from '@/lib/heartbeat';
 
 const PERIOD = 3600;
@@ -83,8 +83,13 @@ describe('deriveHeartbeat', () => {
     ).toHaveLength(90);
   });
 
-  it('derives next due from the last run, no grace', () => {
-    const monitor = { id: 'backup', method: 'HEARTBEAT', periodSeconds: PERIOD } as const;
+  it('derives next due from the worker deadline minus grace for a period monitor', () => {
+    const monitor = {
+      id: 'backup',
+      method: 'HEARTBEAT',
+      periodSeconds: PERIOD,
+      graceSeconds: GRACE,
+    } as const;
     const state = stateWith({
       status: 'up',
       lastSuccess: RUN_AT,
@@ -94,6 +99,28 @@ describe('deriveHeartbeat', () => {
     expect(deriveHeartbeat(monitor, state)).toMatchObject({
       nextDueSec: RUN_AT + PERIOD,
       deadlineSec: RUN_AT + PERIOD + GRACE,
+    });
+  });
+
+  it('derives next due from the worker deadline minus grace for a cron monitor', () => {
+    const lastSuccess = Date.parse('2026-01-07T18:00:00Z') / 1000;
+    const expectedNextDue = Date.parse('2026-01-14T18:00:00Z') / 1000;
+    const monitor = {
+      id: 'backup',
+      method: 'HEARTBEAT',
+      cron: '0 10 * * 3',
+      timezone: 'America/Los_Angeles',
+      graceSeconds: GRACE,
+    } as const;
+    const state = stateWith({
+      status: 'up',
+      lastSuccess,
+      deadline: expectedNextDue + GRACE,
+    });
+
+    expect(deriveHeartbeat(monitor, state)).toMatchObject({
+      nextDueSec: expectedNextDue,
+      deadlineSec: expectedNextDue + GRACE,
     });
   });
 
@@ -225,6 +252,7 @@ describe('deriveHeartbeat', () => {
 
 describe('runLatenessSec', () => {
   const period = 3600;
+  const periodSchedule: HeartbeatSchedule = { periodSeconds: period };
   const grace = 300;
 
   it('measures lateness past period plus grace, skipping miss and fail entries', () => {
@@ -236,17 +264,76 @@ describe('runLatenessSec', () => {
 
     // [ok, miss, late]: the recovery is 30m late by the old period-only
     // measure, but the checker calls it late only past grace, so 25m.
-    expect(runLatenessSec(runs, 2, period, grace)).toBe(1500);
+    expect(runLatenessSec(runs, 2, periodSchedule, grace)).toBe(1500);
   });
 
-  it('reports zero inside grace, on time, first, or without a period', () => {
+  it('reports zero inside grace, on time, first, or without a schedule', () => {
     const runs = [
       { at: RUN_AT, outcome: 'ok' as const },
       { at: RUN_AT + period + 100, outcome: 'late' as const },
     ];
 
-    expect(runLatenessSec(runs, 1, period, grace)).toBe(0);
-    expect(runLatenessSec([{ at: RUN_AT, outcome: 'late' }], 0, period, grace)).toBe(0);
+    expect(runLatenessSec(runs, 1, periodSchedule, grace)).toBe(0);
+    expect(runLatenessSec([{ at: RUN_AT, outcome: 'late' }], 0, periodSchedule, grace)).toBe(0);
     expect(runLatenessSec(runs, 1, undefined, grace)).toBe(0);
+  });
+
+  it('measures lateness for a cron schedule against the previous ok run next fire plus grace', () => {
+    const schedule: HeartbeatSchedule = {
+      cron: '0 10 * * 3',
+      timezone: 'America/Los_Angeles',
+    };
+    const cronGrace = 3600;
+    const firstOk = Date.parse('2026-01-07T18:00:00Z') / 1000;
+    // Next Wednesday 2026-01-14 10:00 PST (UTC-8).
+    const nextDue = Date.parse('2026-01-14T18:00:00Z') / 1000;
+    const runs = [
+      { at: firstOk, outcome: 'ok' as const },
+      { at: nextDue + cronGrace, outcome: 'miss' as const },
+      { at: nextDue + cronGrace + 1800, outcome: 'late' as const },
+    ];
+
+    expect(runLatenessSec(runs, 2, schedule, cronGrace)).toBe(1800);
+    expect(
+      runLatenessSec(
+        [
+          { at: firstOk, outcome: 'ok' as const },
+          { at: nextDue + 1200, outcome: 'late' as const },
+        ],
+        1,
+        schedule,
+        cronGrace,
+      ),
+    ).toBe(0);
+  });
+
+  it('measures cron lateness across a DST fall-back transition', () => {
+    const schedule: HeartbeatSchedule = {
+      cron: '0 10 * * 3',
+      timezone: 'America/Los_Angeles',
+    };
+    const cronGrace = 3600;
+    // Wed 2026-10-28 10:00 PDT (UTC-7). Clocks fall back on Sun 2026-11-01, so the next due
+    // time is Wed 2026-11-04 10:00 PST (UTC-8 = 18:00Z), and deadline with 1h grace is 19:00Z.
+    const previousOk = Date.parse('2026-10-28T17:00:00Z') / 1000;
+    const runs = [
+      { at: previousOk, outcome: 'ok' as const },
+      { at: Date.parse('2026-11-04T19:30:00Z') / 1000, outcome: 'late' as const },
+    ];
+
+    // 30m past the 19:00Z PST deadline (period arithmetic would be off by an hour).
+    expect(runLatenessSec(runs, 1, schedule, cronGrace)).toBe(1800);
+    // 18:30Z is still inside the PST grace window.
+    expect(
+      runLatenessSec(
+        [
+          { at: previousOk, outcome: 'ok' as const },
+          { at: Date.parse('2026-11-04T18:30:00Z') / 1000, outcome: 'late' as const },
+        ],
+        1,
+        schedule,
+        cronGrace,
+      ),
+    ).toBe(0);
   });
 });

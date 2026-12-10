@@ -2,6 +2,12 @@
 
 All notable changes to FlareWatch will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Heartbeat monitors accept a five-field `cron` schedule and optional IANA `timezone` (defaulting to `UTC`) instead of `periodSeconds`. Due times, missed runs and the status page follow the cron schedule. See [Cron schedules](docs/monitors.md#cron-schedules).
+
 ## 3.7.0 - 2026-11-28
 
 ### Added

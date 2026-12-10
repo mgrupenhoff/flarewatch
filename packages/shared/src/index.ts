@@ -3,3 +3,4 @@ export * from './utils';
 export * from './config';
 export * from './maintenance';
 export * from './announcement';
+export * from './schedule';

@@ -499,6 +499,43 @@ describe('config validation', () => {
     expect(configIssues({ monitors: [monitor] }).join('\n')).toContain(rule);
   });
 
+  it('accepts a HEARTBEAT monitor on a cron schedule', () => {
+    const monitor = {
+      id: 'backup',
+      name: 'Backup',
+      method: 'HEARTBEAT',
+      cron: '0 10 * * 3',
+      timezone: 'America/Los_Angeles',
+      graceSeconds: 86_400,
+    };
+
+    expect(configIssues({ monitors: [monitor] })).toEqual([]);
+  });
+
+  it.each([
+    [{ cron: '0 10 * * 3' }, 'HEARTBEAT needs exactly one of periodSeconds or cron'],
+    [{ periodSeconds: undefined }, 'HEARTBEAT needs exactly one of periodSeconds or cron'],
+    [{ periodSeconds: undefined, cron: '0 0 10 * * 3' }, 'cron must have 5 fields'],
+    [{ periodSeconds: undefined, cron: '0 0 30 2 *' }, 'cron never fires'],
+    [{ periodSeconds: undefined, cron: '61 * * * *' }, 'cron is not a valid expression'],
+    [
+      { periodSeconds: undefined, cron: '0 10 * * 3', timezone: 'Mars/Base' },
+      'timezone is not a valid IANA zone',
+    ],
+    [{ timezone: 'UTC' }, 'timezone needs cron'],
+  ])('rejects the HEARTBEAT schedule %j', (overrides, message) => {
+    const monitor = {
+      id: 'backup',
+      name: 'Backup',
+      method: 'HEARTBEAT',
+      periodSeconds: 60,
+      graceSeconds: 0,
+      ...overrides,
+    };
+
+    expect(configIssues({ monitors: [monitor] })).toEqual([`monitor "backup": ${message}`]);
+  });
+
   it('accepts every HEARTBEAT field', () => {
     const config = createRuntimeConfig({
       monitors: [

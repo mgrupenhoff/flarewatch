@@ -5,7 +5,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type Ref,
 } from 'react';
-import type { HeartbeatRun } from '@flarewatch/shared';
+import type { HeartbeatRun, HeartbeatSchedule } from '@flarewatch/shared';
 import { HEARTBEAT_RUN_HISTORY } from '@flarewatch/shared';
 import { Tooltip, TooltipContent } from '@/components/ui/tooltip';
 import { RunCell } from '@/components/ui/status-cell';
@@ -167,12 +167,12 @@ function runDetail(
   run: HeartbeatRun,
   index: number,
   runs: HeartbeatRun[],
-  periodSeconds: number | undefined,
+  schedule: HeartbeatSchedule | undefined,
   graceSeconds: number | undefined,
 ): string {
   const time = formatPageTime(run.at);
   if (run.outcome === 'late') {
-    const lateBySec = runLatenessSec(runs, index, periodSeconds, graceSeconds);
+    const lateBySec = runLatenessSec(runs, index, schedule, graceSeconds);
     if (lateBySec > 0) {
       return `Received ${formatDuration(lateBySec * 1000)} late`;
     }
@@ -208,11 +208,11 @@ function nextCell(heartbeat: HeartbeatView) {
 
 export function RunStrip({
   heartbeat,
-  periodSeconds,
+  schedule,
   graceSeconds,
 }: {
   heartbeat: HeartbeatView;
-  periodSeconds?: number;
+  schedule?: HeartbeatSchedule;
   graceSeconds?: number;
 }) {
   const { ref, width, isReady } = useContainerWidth();
@@ -252,7 +252,7 @@ export function RunStrip({
     summary,
     runningDetail,
     runDetail: (run: HeartbeatRun, index: number) =>
-      runDetail(run, index, runs, periodSeconds, graceSeconds),
+      runDetail(run, index, runs, schedule, graceSeconds),
   };
 
   return (

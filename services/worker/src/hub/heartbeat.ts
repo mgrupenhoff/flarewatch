@@ -1,7 +1,9 @@
 import {
   HEARTBEAT_RUN_HISTORY,
+  dueTimesAfter,
   failure,
   formatUtcShort,
+  nextDueAfter,
   success,
   type CheckResult,
   type HeartbeatMonitor,
@@ -40,7 +42,7 @@ export function evaluateHeartbeat(
         signal,
         'down',
         lastSuccess !== undefined
-          ? lastSuccess + monitor.periodSeconds + monitor.graceSeconds
+          ? nextDueAfter(monitor, lastSuccess) + monitor.graceSeconds
           : undefined,
       ),
     };
@@ -48,7 +50,7 @@ export function evaluateHeartbeat(
 
   const deadline =
     Math.max(
-      lastSuccess === undefined ? Number.NEGATIVE_INFINITY : lastSuccess + monitor.periodSeconds,
+      lastSuccess === undefined ? Number.NEGATIVE_INFINITY : nextDueAfter(monitor, lastSuccess),
       lastStart ?? Number.NEGATIVE_INFINITY,
     ) + monitor.graceSeconds;
   const overdue = (): Evaluation => ({
@@ -70,9 +72,14 @@ export function evaluateHeartbeat(
   return overdue();
 }
 
+/** Deadline of the first due time after the one `miss` belongs to. */
+function nextMiss(monitor: HeartbeatMonitor, miss: number): number {
+  return nextDueAfter(monitor, miss - monitor.graceSeconds) + monitor.graceSeconds;
+}
+
 /**
- * While a job stays overdue, one miss is appended per elapsed period, so a
- * long outage shows every skipped run.
+ * While a job stays overdue, one miss is appended per missed due time, so a
+ * long outage shows every skipped run. Misses are stored at due time + grace.
  */
 export function withMisses(
   monitor: HeartbeatMonitor,
@@ -87,16 +94,15 @@ export function withMisses(
     return next;
   }
 
-  const period = monitor.periodSeconds;
+  const grace = monitor.graceSeconds;
   const lastMiss = previousMisses?.[previousMisses.length - 1];
-  const firstMiss = Math.max(next.deadline, lastMiss === undefined ? -Infinity : lastMiss + period);
-  const count = Math.floor((now - firstMiss) / period) + 1;
-  if (count <= 0) return next;
-  const skipped = Math.max(0, count - HEARTBEAT_RUN_HISTORY);
-  const appended = Array.from(
-    { length: count - skipped },
-    (_, i) => firstMiss + (skipped + i) * period,
+  const firstMiss =
+    lastMiss === undefined ? next.deadline : Math.max(next.deadline, nextMiss(monitor, lastMiss));
+  if (firstMiss > now) return next;
+  const later = dueTimesAfter(monitor, firstMiss - grace, now - grace, HEARTBEAT_RUN_HISTORY).map(
+    (due) => due + grace,
   );
+  const appended = later.length < HEARTBEAT_RUN_HISTORY ? [firstMiss, ...later] : later;
   return {
     ...next,
     misses: [...(previousMisses ?? []), ...appended].slice(-HEARTBEAT_RUN_HISTORY),
@@ -133,7 +139,7 @@ export function applyPing(
     const previousSuccess = signal.lastSuccess;
     const outcome =
       previousSuccess !== undefined &&
-      now > previousSuccess + monitor.periodSeconds + monitor.graceSeconds
+      now > nextDueAfter(monitor, previousSuccess) + monitor.graceSeconds
         ? 'late'
         : 'ok';
     next.runs = appendRun(signal.runs, makeRun(outcome));

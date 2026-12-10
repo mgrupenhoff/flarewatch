@@ -19,10 +19,10 @@ import type { Incident, LatencySample, Maintenance, StatusView } from '@flarewat
 import { useMonitorStatus } from '@/lib/hooks/use-monitor-status';
 import { uptimeTone } from '@/lib/color';
 import type { AdminMonitor } from '@/lib/public-view';
-import { deriveHeartbeat, type HeartbeatView } from '@/lib/heartbeat';
+import { deriveHeartbeat, heartbeatSchedule, type HeartbeatView } from '@/lib/heartbeat';
 import { monitorState, type MonitorState } from '@/lib/monitor-state';
 import { formatColoLabel } from '@/lib/cf-colos';
-import { formatCadence, formatDuration } from '@/lib/date';
+import { formatCadence, formatDuration, scheduleLabel } from '@/lib/date';
 import { formatUptimeDisplay, generateDailyStatus } from '@/lib/uptime';
 import { LatencyChart } from '@/components/latency-chart';
 import { cn } from '@/lib/utils';
@@ -172,6 +172,7 @@ function HeartbeatBody({
   }
 
   const runCount = (heartbeat.runs ?? []).length;
+  const schedule = heartbeatSchedule(monitor);
 
   return (
     <>
@@ -179,20 +180,15 @@ function HeartbeatBody({
         <h2 className="text-xs font-medium text-muted-foreground">
           {runCount === 0 ? 'Runs' : `Last ${runCount} ${runCount === 1 ? 'run' : 'runs'}`}
         </h2>
-        {monitor.periodSeconds !== undefined && (
+        {schedule !== undefined && (
           <span className="text-xs text-muted-foreground">
-            {monitor.graceSeconds
-              ? `Every ${formatCadence(monitor.periodSeconds)}, ${formatCadence(monitor.graceSeconds)} grace`
-              : `Every ${formatCadence(monitor.periodSeconds)}`}
+            {scheduleLabel(schedule)}
+            {monitor.graceSeconds ? `, ${formatCadence(monitor.graceSeconds)} grace` : ''}
           </span>
         )}
       </div>
 
-      <RunStrip
-        heartbeat={heartbeat}
-        periodSeconds={monitor.periodSeconds}
-        graceSeconds={monitor.graceSeconds}
-      />
+      <RunStrip heartbeat={heartbeat} schedule={schedule} graceSeconds={monitor.graceSeconds} />
 
       {rows.length > 0 ? (
         <dl className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 text-xs">

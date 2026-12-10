@@ -17,6 +17,7 @@ import {
   type HubView,
   type Webhook,
 } from './types';
+import { scheduleIssue, type HeartbeatSchedule, type ScheduleFields } from './schedule';
 import { isNormalizedMaintenance, knownZone, normalizeMaintenance } from './maintenance';
 import { isValidAnnouncement, isVisitorAnnouncement } from './announcement';
 import { HEADER_NAME, isJsonObject, isNonEmptyString, isSecureUrl, jsonPathKeys } from './utils';
@@ -141,11 +142,15 @@ type Prev = [never, 0, 1, 2, 3];
  * zod types every optional key as `T | undefined`, which the exact-optional types in types.ts do
  * not. Loosening a target type this way keeps `z.ZodMiniType<SchemaOutput<T>>` a real constraint:
  * a schema that drops a field or changes its type stops compiling. The depth stops the recursion
- * short of the self-referential JsonValue, which TS cannot expand.
+ * short of the self-referential JsonValue, which TS cannot expand. A schedule is either/or in the
+ * type but optional in the schema (which refines the either/or), so that guarantee does not hold
+ * for the schedule keys.
  */
 type SchemaOutput<T, Depth extends number = 4> = Depth extends 0
   ? unknown
-  : { [K in keyof T]: SchemaOutput<T[K], Prev[Depth]> | undefined };
+  : T extends HeartbeatSchedule
+    ? SchemaOutput<Omit<T, keyof ScheduleFields>, Depth> & ScheduleFields
+    : { [K in keyof T]: SchemaOutput<T[K], Prev[Depth]> | undefined };
 
 /** The record to store: its id and times plus the window as normalizeMaintenance returns it. */
 export function toStoredMaintenance(value: unknown, { capped = true } = {}): Maintenance | null {
@@ -393,25 +398,32 @@ export function networkMonitorIssue(target: SchemaOutput<PullMonitor>): string |
   return field ? `${field} is not supported by ${target.method}` : null;
 }
 
-const heartbeatMonitorSchema = z.strictObject(
-  {
-    ...monitorCommon,
-    id: z
-      .string()
-      .check(
-        z.regex(HEARTBEAT_ID, { error: 'HEARTBEAT id must match ^[A-Za-z0-9_-]{1,64}$' }),
-        notProto,
-      ),
-    method: z.literal('HEARTBEAT'),
-    periodSeconds: intInRange('periodSeconds', 60, MAX_HEARTBEAT_PERIOD_SECONDS),
-    graceSeconds: intInRange('graceSeconds', 0, MAX_HEARTBEAT_GRACE_SECONDS),
-    target: z.optional(z.never({ error: 'HEARTBEAT must not define target' })),
-    checkProxy: z.optional(z.never({ error: 'HEARTBEAT must not define checkProxy' })),
-    maxLatencyMs: z.optional(z.never({ error: 'HEARTBEAT must not define maxLatencyMs' })),
-    tooltip: optionalString('tooltip'),
-  },
-  unknownFieldError,
-);
+const heartbeatMonitorSchema = z
+  .strictObject(
+    {
+      ...monitorCommon,
+      id: z
+        .string()
+        .check(
+          z.regex(HEARTBEAT_ID, { error: 'HEARTBEAT id must match ^[A-Za-z0-9_-]{1,64}$' }),
+          notProto,
+        ),
+      method: z.literal('HEARTBEAT'),
+      periodSeconds: z.optional(intInRange('periodSeconds', 60, MAX_HEARTBEAT_PERIOD_SECONDS)),
+      cron: optionalString('cron'),
+      timezone: optionalString('timezone'),
+      graceSeconds: intInRange('graceSeconds', 0, MAX_HEARTBEAT_GRACE_SECONDS),
+      target: z.optional(z.never({ error: 'HEARTBEAT must not define target' })),
+      checkProxy: z.optional(z.never({ error: 'HEARTBEAT must not define checkProxy' })),
+      maxLatencyMs: z.optional(z.never({ error: 'HEARTBEAT must not define maxLatencyMs' })),
+      tooltip: optionalString('tooltip'),
+    },
+    unknownFieldError,
+  )
+  .check((ctx) => {
+    const message = scheduleIssue(ctx.value);
+    if (message) ctx.issues.push({ code: 'custom', message, input: ctx.value });
+  });
 
 function methodIssue(method: unknown): string {
   const upper = typeof method === 'string' ? method.toUpperCase() : undefined;

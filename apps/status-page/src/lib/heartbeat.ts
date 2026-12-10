@@ -1,5 +1,11 @@
-import type { HeartbeatRun, HeartbeatStatus, StatusView } from '@flarewatch/shared';
-import { HEARTBEAT_RUN_HISTORY } from '@flarewatch/shared';
+import type {
+  HeartbeatRun,
+  HeartbeatSchedule,
+  HeartbeatStatus,
+  ScheduleFields,
+  StatusView,
+} from '@flarewatch/shared';
+import { HEARTBEAT_RUN_HISTORY, nextDueAfter } from '@flarewatch/shared';
 import type { PublicMonitor } from '@/lib/public-view';
 
 export type HeartbeatView = {
@@ -8,7 +14,7 @@ export type HeartbeatView = {
   lastRunSec?: number;
   lastResult?: 'success' | 'fail';
   deadlineSec?: number;
-  /** Up phase only: lastRunSec + periodSeconds. The checker deadline includes grace; this does not. */
+  /** Up phase only: worker deadline minus graceSeconds. The checker deadline includes grace; this does not. */
   nextDueSec?: number;
   startedSec?: number;
   /** Duration of the last finished run, from the run's own startedAt. */
@@ -31,24 +37,36 @@ export function mergeHeartbeatRuns(
     .slice(-HEARTBEAT_RUN_HISTORY);
 }
 
+export function heartbeatSchedule(monitor: ScheduleFields): HeartbeatSchedule | undefined {
+  if (monitor.cron !== undefined) {
+    return monitor.timezone !== undefined
+      ? { cron: monitor.cron, timezone: monitor.timezone }
+      : { cron: monitor.cron };
+  }
+  if (monitor.periodSeconds !== undefined) {
+    return { periodSeconds: monitor.periodSeconds };
+  }
+  return undefined;
+}
+
 /**
  * Seconds the run at index arrived past its previous success's due time
- * (period plus grace, the checker's definition of late). The previous ok or
+ * (next due plus grace, the checker's definition of late). The previous ok or
  * late run is the reference; miss and fail entries are skipped, so
  * [ok, miss, late] measures the recovery. 0 when on time or unknown.
  */
 export function runLatenessSec(
   runs: HeartbeatRun[],
   index: number,
-  periodSeconds?: number,
+  schedule?: HeartbeatSchedule,
   graceSeconds?: number,
 ): number {
   const run = runs[index];
-  if (!run || !periodSeconds) return 0;
+  if (!run || !schedule) return 0;
   for (let i = index - 1; i >= 0; i--) {
     const prev = runs[i];
     if (prev?.outcome === 'ok' || prev?.outcome === 'late') {
-      return Math.max(0, run.at - (prev.at + periodSeconds + (graceSeconds ?? 0)));
+      return Math.max(0, run.at - (nextDueAfter(schedule, prev.at) + (graceSeconds ?? 0)));
     }
   }
   return 0;
@@ -56,7 +74,7 @@ export function runLatenessSec(
 
 // Worker-authored phase and deadline keep server and browser rendering identical.
 export function deriveHeartbeat(
-  monitor: Pick<PublicMonitor, 'id' | 'method' | 'periodSeconds'>,
+  monitor: Pick<PublicMonitor, 'id' | 'method' | 'graceSeconds'>,
   state: StatusView,
 ): HeartbeatView | null {
   if (monitor.method !== 'HEARTBEAT') return null;
@@ -79,9 +97,9 @@ export function deriveHeartbeat(
     nowSec: state.lastUpdate,
     ...(lastRunSec !== undefined && { lastRunSec, lastResult: failed ? 'fail' : 'success' }),
     ...(status === 'up' &&
-      lastRunSec !== undefined &&
-      monitor.periodSeconds !== undefined && {
-        nextDueSec: lastRunSec + monitor.periodSeconds,
+      deadline !== undefined &&
+      monitor.graceSeconds !== undefined && {
+        nextDueSec: deadline - monitor.graceSeconds,
       }),
     ...(deadline !== undefined && { deadlineSec: deadline }),
     ...(lastDurationSec !== undefined && { lastDurationSec }),

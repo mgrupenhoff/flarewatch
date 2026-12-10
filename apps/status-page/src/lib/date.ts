@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE, type HeartbeatSchedule } from '@flarewatch/shared';
 import { formatDateTime, formatUtcShort, type DatePattern } from '@flarewatch/shared/utils';
 import { pageZone } from './page-zone';
 
@@ -156,4 +157,12 @@ export function formatCadence(seconds: number): string {
   if (seconds % 3600 === 0) return `${seconds / 3600}h`;
   if (seconds % 60 === 0) return `${seconds / 60}m`;
   return `${seconds}s`;
+}
+
+/** Format a heartbeat schedule the way the card header reads it. */
+export function scheduleLabel(schedule: HeartbeatSchedule): string {
+  if (schedule.cron !== undefined) {
+    return `${schedule.cron} (${schedule.timezone ?? DEFAULT_TIMEZONE})`;
+  }
+  return `Every ${formatCadence(schedule.periodSeconds)}`;
 }
