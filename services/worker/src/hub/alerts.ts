@@ -83,6 +83,11 @@ export interface Alert {
   /** Reminders only: this one's number, counted from 1. */
   reminder?: number;
   /**
+   * A job's own failure report, the body of its last /fail ping, while it is down
+   * from one. For operator alerts only: the incident's public error stays generic.
+   */
+  reported?: string;
+  /**
    * The incident's reopened_at when the alert was decided. A reopen resets the
    * counters an outcome updates, so an outcome from before it is dropped.
    */

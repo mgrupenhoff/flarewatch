@@ -102,6 +102,22 @@ describe('heartbeat scheduled checks', () => {
     expect(job.monitor()?.incidents?.[0]?.end).toBe(NOW + 1);
   });
 
+  it("puts the job's report in operator alerts and keeps the incident's error generic", async () => {
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, 'restic check failed: exit 1');
+
+    const [down] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
+    expect(down?.label).toBe('down');
+    expect(down?.reason).toBe('Job reported failure: restic check failed: exit 1');
+    expect(job.monitor()?.incidents?.[0]?.error).toEqual(['Job reported failure']);
+
+    setNow(NOW + 1);
+    job.ping('success', NOW + 1);
+    const [up] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
+    expect(up?.label).toBe('up');
+    expect(up?.message).not.toContain('restic check failed');
+  });
+
   it('stores pending without an incident, a start time or latency', async () => {
     const job = createHeartbeatJob();
 

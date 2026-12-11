@@ -227,7 +227,8 @@ export async function runChecks(
       incidentStartTime: alert.incidentStartTime,
       currentTime: at,
       downtimeSeconds: at - alert.incidentStartTime,
-      reason: alert.error,
+      // Operator channels only, so a job's own report can follow the generic error.
+      reason: alert.reported ? `${alert.error}: ${alert.reported}` : alert.error,
       timeZone: config.notification?.timeZone ?? 'UTC',
       alsoDown: alert.alsoDown,
       ...(alert.ackedBy !== undefined && { ackedBy: alert.ackedBy }),

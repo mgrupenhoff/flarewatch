@@ -159,6 +159,8 @@ export class MonitorHub extends DurableObject<Env> {
       const samples: Samples = {};
       const latest = new Map(Object.entries(parseLatest(last?.latest ?? null)));
       const warningAlerts: Alert[] = [];
+      /** Each job's /fail message, kept until its next success. */
+      const reports = new Map<string, string>();
       const warnings = new Map([...rows].map(([id, row]) => [id, parseWarning(row.warning)]));
       const maintenances = this.maintenances();
       const activeMaintenances = maintenances.filter((maintenance) =>
@@ -193,6 +195,7 @@ export class MonitorHub extends DurableObject<Env> {
             now,
           );
           result = evaluation.result;
+          if (evaluation.heartbeat.message) reports.set(monitor.id, evaluation.heartbeat.message);
           const heartbeat = JSON.stringify(
             withMisses(record.monitor, evaluation.heartbeat, stored?.misses, now),
           );
@@ -353,7 +356,7 @@ export class MonitorHub extends DurableObject<Env> {
           ),
         ),
       );
-      const alerts = policy
+      const decided = policy
         ? this.alerts.decide(
             {
               now,
@@ -367,6 +370,10 @@ export class MonitorHub extends DurableObject<Env> {
             policy,
           )
         : [];
+      const alerts = decided.map((alert) => {
+        const reported = reports.get(alert.monitorId);
+        return reported ? { ...alert, reported } : alert;
+      });
       if (subscribers) {
         const monitors = records.map(({ monitor }) => monitor);
         const enqueue = (event: Alert) => {

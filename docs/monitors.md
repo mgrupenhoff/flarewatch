@@ -139,6 +139,8 @@ printf 'v1:%s' "nightly-backup" \
 | `POST /ping/<id>/<token>/fail`         | The job failed. The body is the message.  |
 | `GET\|POST /ping/<id>/<token>/<0-255>` | The job exited with this code. 0 is fine. |
 
+The `/fail` message, its first 200 characters, shows on the monitor's card for a signed-in operator and follows the reason in operator alerts, as in `Reason: Job reported failure: <message>`. The incident's error, which a public page and subscriber emails show, stays `Job reported failure`.
+
 Ping only on success:
 
 ```bash
