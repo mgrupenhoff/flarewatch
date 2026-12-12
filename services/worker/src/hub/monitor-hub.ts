@@ -356,7 +356,7 @@ export class MonitorHub extends DurableObject<Env> {
           ),
         ),
       );
-      const decided = policy
+      const alerts = policy
         ? this.alerts.decide(
             {
               now,
@@ -370,10 +370,6 @@ export class MonitorHub extends DurableObject<Env> {
             policy,
           )
         : [];
-      const alerts = decided.map((alert) => {
-        const reported = reports.get(alert.monitorId);
-        return reported ? { ...alert, reported } : alert;
-      });
       if (subscribers) {
         const monitors = records.map(({ monitor }) => monitor);
         const enqueue = (event: Alert) => {
@@ -400,7 +396,12 @@ export class MonitorHub extends DurableObject<Env> {
         }
       }
       if (!policy) this.sql.exec('DELETE FROM pending_recoveries');
-      return { updates, alerts: [...alerts, ...warningAlerts] };
+      // Only operator channels get a job's report, so it is added after the subscriber queue above.
+      const operatorAlerts = alerts.map((alert) => {
+        const reported = reports.get(alert.monitorId);
+        return reported ? { ...alert, reported } : alert;
+      });
+      return { updates, alerts: [...operatorAlerts, ...warningAlerts] };
     });
   }
 

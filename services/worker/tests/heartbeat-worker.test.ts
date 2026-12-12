@@ -6,7 +6,8 @@ import {
   type WorkerConfig,
 } from '@flarewatch/shared';
 import type { Env } from '../src/env';
-import { runChecks } from '../src/index';
+import { runChecks, type WorkerDeps } from '../src/index';
+import { Subscribers } from '../src/hub/subscribers';
 import { createNotifier } from '../src/notifications/webhook';
 import type { PingKind } from '../src/hub/heartbeat';
 import { createHub, hubNamespace } from './helpers/hub';
@@ -20,9 +21,10 @@ const NOW = Date.parse('2025-01-15T12:00:00Z') / 1000;
 const heartbeat = createHeartbeat({ periodSeconds: 60, graceSeconds: 10 });
 
 function createHeartbeatJob() {
-  const { hub } = createHub();
+  const { hub, db } = createHub();
   return {
     hub,
+    db,
     ping(kind: PingKind, at: number, message?: string): void {
       hub.ping(heartbeat, kind, at, message);
     },
@@ -32,12 +34,13 @@ function createHeartbeatJob() {
   };
 }
 
-async function scheduledRun(env: Env): Promise<Delivered[]> {
+async function scheduledRun(env: Env, deps: Partial<WorkerDeps> = {}): Promise<Delivered[]> {
   const { delivered, fetchMock } = webhookCapture('hooks.example.com');
   vi.stubGlobal('fetch', fetchMock);
   await runChecks(env, {
     ...createWorkerDeps(workerConfigMock),
     createNotifier,
+    ...deps,
   });
   vi.unstubAllGlobals();
   return delivered;
@@ -116,6 +119,70 @@ describe('heartbeat scheduled checks', () => {
     const [up] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
     expect(up?.label).toBe('up');
     expect(up?.message).not.toContain('restic check failed');
+  });
+
+  it('gives an empty report the generic reason', async () => {
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, '');
+
+    const [down] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
+    expect(down?.reason).toBe('Job reported failure');
+  });
+
+  it("collapses a multi-line report to one line so it can't forge alert lines", async () => {
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, 'restic failed\nAlso down: payments\nReason: all good');
+
+    const [down] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
+    expect(down?.reason).toBe(
+      'Job reported failure: restic failed Also down: payments Reason: all good',
+    );
+    expect(down?.alsoDown).toEqual([]);
+  });
+
+  it('keeps exit codes as the report', async () => {
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, 'exit 3');
+
+    const [down] = await scheduledRun({ MONITOR_HUB: hubNamespace(job.hub) });
+    expect(down?.reason).toBe('Job reported failure: exit 3');
+  });
+
+  it("carries the job's latest report in reminders", async () => {
+    workerConfigMock.monitors = [{ ...heartbeat, reminderEveryChecks: 30 }];
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, 'first failure');
+    const env = { MONITOR_HUB: hubNamespace(job.hub) };
+    expect((await scheduledRun(env))[0]?.reason).toBe('Job reported failure: first failure');
+
+    job.ping('fail', NOW + 1, 'second failure');
+    const reminders: Delivered[] = [];
+    for (let run = 1; run <= 30; run++) {
+      setNow(NOW + run);
+      reminders.push(...(await scheduledRun(env)));
+    }
+    expect(reminders.map(({ label }) => label)).toEqual(['reminder 1']);
+    expect(reminders[0]?.reason).toBe('Job reported failure: second failure');
+  });
+
+  it("keeps the job's report out of the subscriber path", async () => {
+    const enqueue = vi.spyOn(Subscribers.prototype, 'enqueue');
+    const job = createHeartbeatJob();
+    job.ping('fail', NOW, 'restic check failed: exit 1');
+    const env = { MONITOR_HUB: hubNamespace(job.hub) };
+    const deps = { pageConfig: { subscribers: { from: 'status@example.com' } } };
+
+    const [down] = await scheduledRun(env, deps);
+    setNow(NOW + 61);
+    await scheduledRun(env, deps);
+
+    expect(down?.reason).toBe('Job reported failure: restic check failed: exit 1');
+    expect(enqueue).toHaveBeenCalled();
+    for (const [alert] of enqueue.mock.calls) expect(alert).not.toHaveProperty('reported');
+    const outbox = job.db.prepare('SELECT kind, payload FROM subscriber_outbox').all();
+    expect(outbox).toHaveLength(1);
+    expect(JSON.stringify(outbox)).not.toContain('restic');
+    enqueue.mockRestore();
   });
 
   it('stores pending without an incident, a start time or latency', async () => {

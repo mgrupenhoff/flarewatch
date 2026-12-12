@@ -4,6 +4,7 @@ import { ErrorFollowUpState, stepErrorFollowUp, stepReminder } from './follow-up
 import { DownAlertState, stepDownAlert } from './down-alert-lifecycle';
 import { coversMonitor, type Maintenance, type Monitor } from '@flarewatch/shared';
 import type { IncidentUpdate, OpenIncident } from './incidents';
+import { singleLine } from '../notifications/templates/format';
 import type { Sql } from './sql';
 
 export type AlertKind = 'down' | 'error' | 'reminder' | 'recovered' | 'expiry';
@@ -97,6 +98,14 @@ export interface Alert {
    * claim, so a down alert's outcome counts only while its run holds the claim.
    */
   run: number;
+}
+
+/**
+ * The reason operator channels show: the incident's error, then the job's own report on one
+ * line, so a multi-line report can't forge lines such as "Also down:" in a plain-text mail.
+ */
+export function operatorReason(alert: Pick<Alert, 'error' | 'reported'>): string {
+  return alert.reported ? `${alert.error}: ${singleLine(alert.reported)}` : alert.error;
 }
 
 /** Whether a delivery channel accepted an alert. */

@@ -139,7 +139,7 @@ printf 'v1:%s' "nightly-backup" \
 | `POST /ping/<id>/<token>/fail`         | The job failed. The body is the message.  |
 | `GET\|POST /ping/<id>/<token>/<0-255>` | The job exited with this code. 0 is fine. |
 
-The `/fail` message, its first 200 characters, shows on the monitor's card for a signed-in operator and follows the reason in operator alerts, as in `Reason: Job reported failure: <message>`. The incident's error, which a public page and subscriber emails show, stays `Job reported failure`.
+The `/fail` message, its first 200 characters, shows on the monitor's card for a signed-in operator and follows the reason in operator alerts, as in `Reason: Job reported failure: <message>`. Operator alerts reach every webhook channel, and those may be shared chats, so don't put secrets in the message. Alerts show the message collapsed to one line, and a reminder carries the job's latest message, from its most recent `/fail` while it stays down. An empty message, or one of only whitespace, leaves the generic reason. The incident's error, which a public page and subscriber emails show, stays `Job reported failure`.
 
 Ping only on success:
 

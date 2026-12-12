@@ -7,7 +7,7 @@ All notable changes to FlareWatch will be documented in this file.
 ### Added
 
 - Heartbeat monitors accept a five-field `cron` schedule and optional IANA `timezone` (defaulting to `UTC`) instead of `periodSeconds`. Due times, missed runs and the status page follow the cron schedule. See [Cron schedules](docs/monitors.md#cron-schedules).
-- Operator alerts for a heartbeat job that sent `/fail` carry its message after the reason (`Job reported failure: <message>`). The incident's public error is unchanged.
+- Operator alerts, including webhook channels that may be shared chats, for a heartbeat job that sent `/fail` carry its message after the reason (`Job reported failure: <message>`), collapsed to one line. Reminders carry the latest message. The incident's public error and subscriber emails are unchanged.
 
 ## 3.7.0 - 2026-11-28
 
