@@ -5,7 +5,7 @@ import type {
   ScheduleFields,
   StatusView,
 } from '@flarewatch/shared';
-import { HEARTBEAT_RUN_HISTORY, nextDueAfter } from '@flarewatch/shared';
+import { HEARTBEAT_RUN_HISTORY, deadlineAfter } from '@flarewatch/shared';
 import type { PublicMonitor } from '@/lib/public-view';
 
 export type HeartbeatView = {
@@ -66,7 +66,10 @@ export function runLatenessSec(
   for (let i = index - 1; i >= 0; i--) {
     const prev = runs[i];
     if (prev?.outcome === 'ok' || prev?.outcome === 'late') {
-      return Math.max(0, run.at - (nextDueAfter(schedule, prev.at) + (graceSeconds ?? 0)));
+      return Math.max(
+        0,
+        run.at - deadlineAfter({ ...schedule, graceSeconds: graceSeconds ?? 0 }, prev.at),
+      );
     }
   }
   return 0;

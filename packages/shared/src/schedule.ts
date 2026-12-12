@@ -29,6 +29,14 @@ export function nextDueAfter(schedule: HeartbeatSchedule, afterSec: number): num
   return Math.floor(next.getTime() / 1000);
 }
 
+/** When a job that last ran at `afterSec` goes down: its next due time plus `graceSeconds`. */
+export function deadlineAfter(
+  schedule: HeartbeatSchedule & { graceSeconds: number },
+  afterSec: number,
+): number {
+  return nextDueAfter(schedule, afterSec) + schedule.graceSeconds;
+}
+
 /**
  * Latest `limit` due times of `schedule` in unix seconds within `(afterSec, untilSec]`,
  * oldest first.

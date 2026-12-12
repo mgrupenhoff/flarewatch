@@ -213,3 +213,48 @@ it('records a miss for a hung cron /start run at lastStart + grace followed by l
     utc('2026-12-23T11:00:00Z'),
   ]);
 });
+
+it('follows the Los Angeles wall clock across a spring-forward jump', () => {
+  // 2026-03-08 02:00 PST jumps to 03:00 PDT (10:00Z), so a 02:30 job is due at 03:00 PDT.
+  const monitor = createCronHeartbeat({
+    cron: '30 2 * * *',
+    timezone: 'America/Los_Angeles',
+    graceSeconds: 600,
+  });
+  const signal: HeartbeatSignal = { lastSuccess: utc('2026-03-07T10:30:00Z') };
+  const deadline = utc('2026-03-08T10:10:00Z');
+  const at = (iso: string) => evaluateHeartbeat(monitor, signal, utc(iso));
+
+  expect(at('2026-03-08T09:59:59Z').heartbeat).toMatchObject({ status: 'up', deadline });
+  expect(at('2026-03-08T10:10:00Z').heartbeat).toMatchObject({ status: 'late', deadline });
+  expect(at('2026-03-08T10:10:01Z').heartbeat).toMatchObject({ status: 'down', deadline });
+
+  const down = { status: 'down' as const, deadline };
+  expect(withMisses(monitor, down, undefined, utc('2026-03-09T09:40:00Z')).misses).toEqual([
+    utc('2026-03-08T10:10:00Z'),
+    utc('2026-03-09T09:40:00Z'),
+  ]);
+  const ping = (iso: string) => applyPing(monitor, signal, 'success', utc(iso)).runs?.[0]?.outcome;
+  expect(ping('2026-03-08T10:10:00Z')).toBe('ok');
+  expect(ping('2026-03-08T10:10:01Z')).toBe('late');
+});
+
+it('records one miss on a Los Angeles fall-back day for a fixed-time job', () => {
+  // 2026-11-01 02:00 PDT falls back to 01:00 PST, so 01:30 happens twice but is due once, at 01:30 PDT.
+  const monitor = createCronHeartbeat({
+    cron: '30 1 * * *',
+    timezone: 'America/Los_Angeles',
+    graceSeconds: 600,
+  });
+  const signal: HeartbeatSignal = { lastSuccess: utc('2026-10-31T08:30:00Z') };
+  const deadline = utc('2026-11-01T08:40:00Z');
+
+  expect(evaluateHeartbeat(monitor, signal, utc('2026-11-01T08:40:01Z')).heartbeat).toMatchObject({
+    status: 'down',
+    deadline,
+  });
+  expect(
+    withMisses(monitor, { status: 'down', deadline }, undefined, utc('2026-11-02T09:40:00Z'))
+      .misses,
+  ).toEqual([utc('2026-11-01T08:40:00Z'), utc('2026-11-02T09:40:00Z')]);
+});

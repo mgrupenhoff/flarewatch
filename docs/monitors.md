@@ -178,7 +178,7 @@ Set `cron` instead of `periodSeconds` when a job runs on a calendar schedule rat
 }
 ```
 
-`cron` is a five-field expression (minute, hour, day of month, month, day of week). `timezone` is an IANA time zone name, defaults to `UTC`, and is only allowed with `cron`.
+`cron` is a five-field expression (minute, hour, day of month, month, day of week) in [croner's syntax](https://croner.56k.guru/usage/pattern/). Beyond plain cron it accepts `L` for the last day of the month (`0 9 L * *`), `5#2` for the second Friday (`0 9 * * 5#2`), `5L` for the last Friday (`0 9 * * 5L`), `?` as a wildcard (`0 9 ? * 1`), and month and day names (`0 9 * JAN MON`). `timezone` is an IANA time zone name, defaults to `UTC`, and is only allowed with `cron`.
 
 A job's next due time is the first matching time after its last success, and it goes down once that due time plus `graceSeconds` passes. A `/start` ping gives the job `graceSeconds` from the start to finish. Missed runs are recorded one per missed due time, as for periods. The status page shows the expression, time zone and grace, for example `0 3 * * 0 (America/New_York), 24h grace`.
 
