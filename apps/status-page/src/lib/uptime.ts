@@ -1,4 +1,9 @@
-import type { LatencySample, StatusView } from '@flarewatch/shared';
+import {
+  downtimeInWindow,
+  formatPercent,
+  type LatencySample,
+  type StatusView,
+} from '@flarewatch/shared';
 import { formatPageDate } from './date';
 import { UPTIME_DAYS, UPTIME_THRESHOLDS } from './constants';
 
@@ -33,18 +38,7 @@ export function calculateUptimePercent(monitorId: string, state: StatusView): nu
   const totalTimeSec = nowSec - windowStartSec;
   if (totalTimeSec <= 0) return 100;
 
-  let totalDowntimeSec = 0;
-
-  for (const incident of incidents) {
-    const firstStart = incident.start[0];
-    if (firstStart === undefined) continue;
-    const incidentStartSec = Math.max(firstStart, windowStartSec);
-    const incidentEndSec = Math.min(incident.end ?? nowSec, nowSec);
-
-    if (incidentEndSec > incidentStartSec) {
-      totalDowntimeSec += incidentEndSec - incidentStartSec;
-    }
-  }
+  const totalDowntimeSec = downtimeInWindow(incidents, windowStartSec, nowSec);
 
   const uptimePercent = ((totalTimeSec - totalDowntimeSec) / totalTimeSec) * 100;
 
@@ -60,15 +54,6 @@ export function getMonitorError(monitorId: string, state: StatusView): string | 
 
 export function getLatestLatency(monitorId: string, state: StatusView): LatencySample | null {
   return state.monitors[monitorId]?.latest ?? null;
-}
-
-/** Rounds like `toFixed`, but uptime below 100 never shows as 100%. */
-export function formatPercent(percent: number, decimals: number): string {
-  const rounded = percent.toFixed(decimals);
-  if (percent < 100 && Number(rounded) >= 100) {
-    return `${(100 - 10 ** -decimals).toFixed(decimals)}%`;
-  }
-  return `${rounded}%`;
 }
 
 export function formatUptimeDisplay(

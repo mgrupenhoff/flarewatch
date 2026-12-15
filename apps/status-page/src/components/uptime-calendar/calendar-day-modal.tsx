@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { IconX } from '@tabler/icons-react';
 import { cn } from '@/lib/utils';
 import { formatUtc } from '@/lib/date';
-import { formatPercent, type AggregatedDayData, type AggregatedDayIncident } from '@/lib/uptime';
+import { formatPercent } from '@flarewatch/shared';
+import type { AggregatedDayData, AggregatedDayIncident } from '@/lib/uptime';
 import { STATUS_COLORS } from '@/lib/constants';
 
 function groupByMonitor(incidents: AggregatedDayIncident[]): Map<string, AggregatedDayIncident[]> {

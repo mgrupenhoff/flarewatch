@@ -1,9 +1,8 @@
 import { useId } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconCheck } from '@tabler/icons-react';
-import type { Incident } from '@flarewatch/shared';
+import { formatDuration, type Incident } from '@flarewatch/shared';
 import { Button } from '@/components/ui/button';
-import { formatDuration } from '@/lib/date';
 import { mutationErrorMessage } from '@/lib/query/auth.mutations';
 import { qk } from '@/lib/query/keys';
 import { requestOk, reportError } from '@/lib/query/request';

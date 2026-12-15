@@ -2,7 +2,8 @@ import { Tooltip, TooltipContent } from '@/components/ui/tooltip';
 import { DayCell } from '@/components/ui/status-cell';
 import { cn } from '@/lib/utils';
 import { formatUtc, type CalendarDay } from '@/lib/date';
-import { formatPercent, type AggregatedDayData } from '@/lib/uptime';
+import { formatPercent } from '@flarewatch/shared';
+import type { AggregatedDayData } from '@/lib/uptime';
 
 interface CalendarDayCellProps {
   day: CalendarDay | null;

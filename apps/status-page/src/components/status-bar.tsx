@@ -10,9 +10,9 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { IconX } from '@tabler/icons-react';
-import type { StatusView } from '@flarewatch/shared';
-import { formatPercent, generateDailyStatus, type DailyStatusData } from '@/lib/uptime';
-import { formatUtc, formatDuration } from '@/lib/date';
+import { formatDuration, formatPercent, type StatusView } from '@flarewatch/shared';
+import { generateDailyStatus, type DailyStatusData } from '@/lib/uptime';
+import { formatUtc } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useContainerWidth } from '@/lib/hooks/use-container-width';
 import { STATUS_BAR } from '@/lib/constants';

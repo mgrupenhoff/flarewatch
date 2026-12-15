@@ -9,7 +9,6 @@ import {
   shiftYearMonth,
   getUtcMonthBounds,
   generateCalendarGrids,
-  formatDuration,
   formatCadence,
   scheduleLabel,
 } from '@/lib/date';
@@ -160,43 +159,6 @@ describe('scheduleLabel', () => {
 
   it('has no label for a monitor without a schedule', () => {
     expect(scheduleLabel({})).toBeUndefined();
-  });
-});
-
-describe('formatDuration', () => {
-  it('formats seconds', () => {
-    expect(formatDuration(5000)).toBe('5s');
-    expect(formatDuration(45000)).toBe('45s');
-  });
-
-  it('formats minutes and seconds', () => {
-    expect(formatDuration(90000)).toBe('1m 30s');
-    expect(formatDuration(125000)).toBe('2m 5s');
-  });
-
-  it('keeps a zero secondary unit unpadded', () => {
-    expect(formatDuration(240000)).toBe('4m 0s');
-    expect(formatDuration(7200000)).toBe('2h 0m');
-    expect(formatDuration(3660000)).toBe('1h 1m');
-  });
-
-  it('formats hours and minutes', () => {
-    expect(formatDuration(4320000)).toBe('1h 12m');
-  });
-
-  it('formats days and hours', () => {
-    expect(formatDuration(90000000)).toBe('1d 1h');
-    expect(formatDuration(86400000)).toBe('1d 0h');
-  });
-
-  it('handles zero and negative values', () => {
-    expect(formatDuration(0)).toBe('0m');
-    expect(formatDuration(-1000)).toBe('0m');
-  });
-
-  it('respects minUnit option', () => {
-    expect(formatDuration(30000, { minUnit: 'minutes' })).toBe('0m');
-    expect(formatDuration(90000, { minUnit: 'minutes' })).toBe('1m');
   });
 });
 

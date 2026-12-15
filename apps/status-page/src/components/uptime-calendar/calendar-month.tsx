@@ -1,5 +1,6 @@
 import { getDateKey, type CalendarMonthGrid } from '@/lib/date';
-import { formatPercent, type AggregatedDayData } from '@/lib/uptime';
+import { formatPercent } from '@flarewatch/shared';
+import type { AggregatedDayData } from '@/lib/uptime';
 import { cn } from '@/lib/utils';
 import { CalendarDayCell } from './calendar-day-cell';
 
