@@ -211,6 +211,7 @@ export const workerConfig: WorkerConfig = {
   //   timeZone: 'UTC',
   //   gracePeriod: 3, // Minutes before sending notification (avoid flapping)
   //   summaryAfter: 5, // Combine 5 or more alerts routed to one webhook into a summary message
+  //   weeklyReport: { day: 'monday', hour: 9 }, // Email a weekly report in timeZone; `{}` uses these defaults
   // },
 
   // Callbacks (optional, for advanced use)

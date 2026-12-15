@@ -144,6 +144,22 @@ describe('config validation', () => {
         'summaryAfter',
       );
   });
+  it('accepts weeklyReport with defaults', () => {
+    expect(configIssues({ monitors: [], notification: { weeklyReport: {} } })).toEqual([]);
+    expect(
+      configIssues({ monitors: [], notification: { weeklyReport: { day: 'friday', hour: 23 } } }),
+    ).toEqual([]);
+  });
+  it('rejects hour 24', () => {
+    expect(
+      configIssues({ monitors: [], notification: { weeklyReport: { hour: 24 } } }).join(),
+    ).toContain('hour must be an integer from 0 to 23');
+  });
+  it('rejects an unknown day', () => {
+    expect(
+      configIssues({ monitors: [], notification: { weeklyReport: { day: 'someday' } } }).join(),
+    ).toContain('day');
+  });
   it('accepts domain expiry settings and rejects invalid domain targets or windows', () => {
     expect(
       configIssues(

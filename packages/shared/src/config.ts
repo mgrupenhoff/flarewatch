@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 import {
   HUB_LOCATIONS,
   NOTIFICATION_TEMPLATES,
+  WEEKDAYS,
   type AccessConfig,
   type Announcement,
   type EmailAlert,
@@ -15,6 +16,7 @@ import {
   type RuntimeConfig,
   type HubView,
   type Webhook,
+  type WeeklyReportConfig,
 } from './types';
 import { scheduleIssue } from './schedule';
 import { asTypeGuard, type SchemaOutput } from './guards';
@@ -540,6 +542,11 @@ const emailAlertShape = {
 
 const emailAlertSchema: z.ZodMiniType<SchemaOutput<EmailAlert>> = z.strictObject(emailAlertShape);
 
+const weeklyReportSchema: z.ZodMiniType<SchemaOutput<WeeklyReportConfig>> = z.strictObject({
+  day: z.optional(z.enum(WEEKDAYS, { error: `day must be one of ${WEEKDAYS.join(', ')}` })),
+  hour: z.optional(intInRange('hour', 0, 23)),
+});
+
 const notificationSchema: z.ZodMiniType<SchemaOutput<NotificationConfig>> = z.object({
   summaryAfter: z.optional(intInRange('summaryAfter', 2, 50)),
   webhook: z.optional(z.union([webhookSchema, z.array(webhookSchema)])),
@@ -548,6 +555,7 @@ const notificationSchema: z.ZodMiniType<SchemaOutput<NotificationConfig>> = z.ob
   gracePeriod: z.optional(z.number()),
   skipNotificationIds: z.optional(z.array(z.string())),
   skipErrorChangeNotification: z.optional(z.boolean()),
+  weeklyReport: z.optional(weeklyReportSchema),
 });
 
 const runtimeConfigSchema: z.ZodMiniType<SchemaOutput<RuntimeConfig>> = z

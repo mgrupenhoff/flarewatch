@@ -257,6 +257,23 @@ export type EmailAlert = {
 
 export type EmailAlertConfig = EmailAlert | EmailAlert[];
 
+export const WEEKDAYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
+
+/** Setting `weeklyReport: {}` turns the weekly email on with these defaults: Monday at 09:00. */
+export type WeeklyReportConfig = {
+  day?: (typeof WEEKDAYS)[number];
+  /** Hour of the day, 0 to 23, in the notification time zone. */
+  hour?: number;
+};
+
 export type NotificationConfig = {
   summaryAfter?: number;
   webhook?: WebhookConfig;
@@ -265,6 +282,7 @@ export type NotificationConfig = {
   gracePeriod?: number;
   skipNotificationIds?: string[];
   skipErrorChangeNotification?: boolean;
+  weeklyReport?: WeeklyReportConfig;
 };
 
 export const NOTIFICATION_TEMPLATES = [
