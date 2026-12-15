@@ -2,6 +2,7 @@ import type {
   CheckFailure,
   CheckResultWithLocation,
   CheckSuccess,
+  Incident,
   JsonObject,
   MonitorTarget,
   SSLCertificateInfo,
@@ -55,6 +56,7 @@ const MONTHS = [
 export type DatePattern =
   | 'MMMM yyyy'
   | 'MMM yyyy'
+  | 'MMM d'
   | 'MMM d, yyyy'
   | 'HH:mm'
   | 'z'
@@ -105,6 +107,7 @@ export function formatDateTime(date: Date, pattern: DatePattern, timezone = 'UTC
   return {
     'MMMM yyyy': `${fullMonth} ${year}`,
     'MMM yyyy': `${shortMonth} ${year}`,
+    'MMM d': `${shortMonth} ${day}`,
     'MMM d, yyyy': `${shortMonth} ${day}, ${year}`,
     'HH:mm': time,
     z: zone,
@@ -114,6 +117,57 @@ export function formatDateTime(date: Date, pattern: DatePattern, timezone = 'UTC
     'MMM d, HH:mm z': `${short} ${zone}`,
     iso: `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}T${time}:${pad(second)}${isoZone}`,
   }[pattern];
+}
+
+// Older hubs could record overlapping incidents when a monitor was removed and restored.
+export function downtimeWindows(incidents: Incident[], now: number) {
+  const windows: { start: number; end: number }[] = [];
+  for (const incident of [...incidents].sort((a, b) => (a.start[0] ?? 0) - (b.start[0] ?? 0))) {
+    const start = incident.start[0];
+    const end = Math.min(incident.end ?? now, now);
+    if (start === undefined || start >= end) continue;
+    const last = windows.at(-1);
+    if (last && start <= last.end) last.end = Math.max(last.end, end);
+    else windows.push({ start, end });
+  }
+  return windows;
+}
+
+/** Seconds of downtime inside `[windowStart, windowEnd)`; an open incident runs to `windowEnd`. */
+export function downtimeInWindow(
+  incidents: Incident[],
+  windowStart: number,
+  windowEnd: number,
+): number {
+  let downtime = 0;
+  for (const { start, end } of downtimeWindows(incidents, windowEnd)) {
+    downtime += Math.max(0, end - Math.max(start, windowStart));
+  }
+  return downtime;
+}
+
+/** Rounds like `toFixed`, but uptime below 100 never shows as 100%. */
+export function formatPercent(percent: number, decimals: number): string {
+  const rounded = percent.toFixed(decimals);
+  if (percent < 100 && Number(rounded) >= 100) {
+    return `${(100 - 10 ** -decimals).toFixed(decimals)}%`;
+  }
+  return `${rounded}%`;
+}
+
+/** Human duration like "2d 3h"; `minUnit: 'minutes'` stops the breakdown at minutes (default 'seconds'). */
+export function formatDuration(ms: number, options?: { minUnit?: 'seconds' | 'minutes' }): string {
+  if (ms <= 0) return '0m';
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  if (options?.minUnit === 'minutes') return `${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+  return `${seconds}s`;
 }
 
 /** "Sep 16, 07:02 UTC": notifications default to UTC, pages can pass their zone. */

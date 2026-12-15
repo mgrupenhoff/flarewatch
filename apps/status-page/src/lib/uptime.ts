@@ -1,4 +1,10 @@
-import type { Incident, LatencySample, StatusView } from '@flarewatch/shared';
+import {
+  downtimeInWindow,
+  downtimeWindows,
+  formatPercent,
+  type LatencySample,
+  type StatusView,
+} from '@flarewatch/shared';
 import { formatPageDate } from './date';
 import { UPTIME_DAYS, UPTIME_THRESHOLDS } from './constants';
 
@@ -17,20 +23,6 @@ function hasMonitorData(monitorId: string, state: StatusView): boolean {
   return nowSec - startedAt >= MIN_MONITOR_AGE_SECONDS;
 }
 
-// Older hubs could record overlapping incidents when a monitor was removed and restored.
-function downtimeWindows(incidents: Incident[], now: number) {
-  const windows: { start: number; end: number }[] = [];
-  for (const incident of [...incidents].sort((a, b) => (a.start[0] ?? 0) - (b.start[0] ?? 0))) {
-    const start = incident.start[0];
-    const end = Math.min(incident.end ?? now, now);
-    if (start === undefined || start >= end) continue;
-    const last = windows.at(-1);
-    if (last && start <= last.end) last.end = Math.max(last.end, end);
-    else windows.push({ start, end });
-  }
-  return windows;
-}
-
 export function calculateUptimePercent(monitorId: string, state: StatusView): number | null {
   const nowSec = getNowSeconds(state);
   if (nowSec === null) return null;
@@ -47,11 +39,7 @@ export function calculateUptimePercent(monitorId: string, state: StatusView): nu
   const totalTimeSec = nowSec - windowStartSec;
   if (totalTimeSec <= 0) return 100;
 
-  let totalDowntimeSec = 0;
-
-  for (const { start, end } of downtimeWindows(incidents, nowSec)) {
-    totalDowntimeSec += Math.max(0, end - Math.max(start, windowStartSec));
-  }
+  const totalDowntimeSec = downtimeInWindow(incidents, windowStartSec, nowSec);
 
   const uptimePercent = ((totalTimeSec - totalDowntimeSec) / totalTimeSec) * 100;
 
@@ -67,15 +55,6 @@ export function getMonitorError(monitorId: string, state: StatusView): string | 
 
 export function getLatestLatency(monitorId: string, state: StatusView): LatencySample | null {
   return state.monitors[monitorId]?.latest ?? null;
-}
-
-/** Rounds like `toFixed`, but uptime below 100 never shows as 100%. */
-export function formatPercent(percent: number, decimals: number): string {
-  const rounded = percent.toFixed(decimals);
-  if (percent < 100 && Number(rounded) >= 100) {
-    return `${(100 - 10 ** -decimals).toFixed(decimals)}%`;
-  }
-  return `${rounded}%`;
 }
 
 export function formatUptimeDisplay(

@@ -1,4 +1,5 @@
 import {
+  formatDuration,
   nextMaintenanceOccurrence,
   occurrencePhase,
   type Maintenance,
@@ -6,7 +7,7 @@ import {
   type Occurrence,
 } from '@flarewatch/shared';
 import { TIME_MS, UPCOMING_MAINTENANCE_DAYS } from './constants';
-import { formatPageTime, formatPageDate, formatDuration } from './date';
+import { formatPageTime, formatPageDate } from './date';
 
 /** Of the given run, by default the window's current or next one. */
 export function getMaintenanceStatus(

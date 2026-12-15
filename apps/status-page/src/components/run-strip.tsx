@@ -5,11 +5,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type Ref,
 } from 'react';
-import type { HeartbeatRun } from '@flarewatch/shared';
-import { HEARTBEAT_RUN_HISTORY } from '@flarewatch/shared';
+import { HEARTBEAT_RUN_HISTORY, formatDuration, type HeartbeatRun } from '@flarewatch/shared';
 import { Tooltip, TooltipContent } from '@/components/ui/tooltip';
 import { RunCell } from '@/components/ui/status-cell';
-import { formatDuration, formatPageTime } from '@/lib/date';
+import { formatPageTime } from '@/lib/date';
 import type { HeartbeatView } from '@/lib/heartbeat';
 import { useContainerWidth } from '@/lib/hooks/use-container-width';
 import { STATUS_BAR } from '@/lib/constants';

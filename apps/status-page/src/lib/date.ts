@@ -136,21 +136,6 @@ export function generateCalendarGrids(
   return grids;
 }
 
-/** Human duration like "2d 3h"; `minUnit: 'minutes'` stops the breakdown at minutes (default 'seconds'). */
-export function formatDuration(ms: number, options?: { minUnit?: 'seconds' | 'minutes' }): string {
-  if (ms <= 0) return '0m';
-  const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-
-  if (days > 0) return `${days}d ${hours % 24}h`;
-  if (hours > 0) return `${hours}h ${minutes % 60}m`;
-  if (options?.minUnit === 'minutes') return `${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
-  return `${seconds}s`;
-}
-
 /**
  * Format a period in seconds the way the card header reads it:
  * 900 -> "15m", 3600 -> "1h", 86400 -> "24h", 604800 -> "7d".

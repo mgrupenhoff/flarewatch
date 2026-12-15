@@ -2,7 +2,14 @@ import { formatPageTime } from '@/lib/date';
 import type { ComponentProps, ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { IconExternalLink, IconChevronRight, IconEyeOff } from '@tabler/icons-react';
-import type { HeartbeatStatus } from '@flarewatch/shared';
+import {
+  formatDuration,
+  type HeartbeatStatus,
+  type Incident,
+  type LatencySample,
+  type Maintenance,
+  type StatusView,
+} from '@flarewatch/shared';
 import { UPTIME_DAYS } from '@/lib/constants';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,14 +22,13 @@ import { AcknowledgedStatus } from '@/components/incident-acknowledgement';
 import { CheckNow } from '@/components/check-now';
 import { CopyPingUrlButton } from '@/components/copy-ping-url-button';
 import { getHeartbeatPingUrl } from '@/lib/heartbeat-ping-url';
-import type { Incident, LatencySample, Maintenance, StatusView } from '@flarewatch/shared';
 import { useMonitorStatus } from '@/lib/hooks/use-monitor-status';
 import { uptimeTone } from '@/lib/color';
 import type { AdminMonitor } from '@/lib/public-view';
 import { deriveHeartbeat, type HeartbeatView } from '@/lib/heartbeat';
 import { monitorState, type MonitorState } from '@/lib/monitor-state';
 import { formatColoLabel } from '@/lib/cf-colos';
-import { formatCadence, formatDuration, scheduleLabel } from '@/lib/date';
+import { formatCadence, scheduleLabel } from '@/lib/date';
 import { formatUptimeDisplay, generateDailyStatus } from '@/lib/uptime';
 import { LatencyChart } from '@/components/latency-chart';
 import { cn } from '@/lib/utils';

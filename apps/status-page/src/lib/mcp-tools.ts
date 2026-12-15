@@ -1,10 +1,14 @@
 import { pageConfig } from '@flarewatch/config';
-import { formatIsoTime, isAnnouncementActive, type StatusView } from '@flarewatch/shared';
+import {
+  formatDuration,
+  formatIsoTime,
+  isAnnouncementActive,
+  type StatusView,
+} from '@flarewatch/shared';
 import type { Snapshot } from '@/lib/public-view';
 import { projectPublicData } from '@/lib/status-projection';
 import { countStatuses, getOverallStatus } from '@/lib/monitor-state';
 import { calculateUptimePercent, formatUptimeDisplay } from '@/lib/uptime';
-import { formatDuration } from '@/lib/date';
 
 export const MAX_INCIDENTS = 50;
 
