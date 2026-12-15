@@ -13,6 +13,9 @@ export type AlertEmailMessage = {
   text: string;
 };
 
+/** An email's subject and plain text body. */
+export type ReportMessage = { subject: string; text: string };
+
 export type AlertEmailBinding = {
   send(message: AlertEmailMessage): Promise<unknown>;
 };
@@ -20,22 +23,42 @@ export type AlertEmailBinding = {
 const MISSING_BINDING =
   'ALERT_EMAIL binding is missing: add [[send_email]] name = "ALERT_EMAIL" to services/worker/wrangler.toml';
 
-export async function sendAlertEmail(
+export function sendAlertEmail(
   binding: AlertEmailBinding | undefined,
   entry: EmailAlert,
   contexts: NotificationContext[],
   timeoutMs?: number,
 ): Promise<boolean> {
+  const ctx = contexts.length > 1 ? summaryContext(contexts) : contexts[0]!;
+  const message = formatEmailAlert(buildTemplateContext(ctx));
+  return deliver(binding, entry, message, timeoutMs, { kind: 'alert', monitors: contexts.length });
+}
+
+/** The weekly report, already formatted, to one email channel. */
+export function sendReportEmail(
+  binding: AlertEmailBinding | undefined,
+  entry: EmailAlert,
+  message: ReportMessage,
+  timeoutMs?: number,
+): Promise<boolean> {
+  return deliver(binding, entry, message, timeoutMs, { kind: 'report' });
+}
+
+async function deliver(
+  binding: AlertEmailBinding | undefined,
+  entry: EmailAlert,
+  { subject, text }: ReportMessage,
+  timeoutMs: number | undefined,
+  logFields: { kind: 'alert'; monitors: number } | { kind: 'report' },
+): Promise<boolean> {
   if (!binding) {
     log.error(MISSING_BINDING);
     return false;
   }
-  const ctx = contexts.length > 1 ? summaryContext(contexts) : contexts[0]!;
-  const { subject, text } = formatEmailAlert(buildTemplateContext(ctx));
   try {
     const sending = binding.send({ from: entry.from, to: [entry.to], subject, text });
     await (timeoutMs !== undefined ? withTimeout(sending, timeoutMs) : sending);
-    log.info('Sent', { monitors: contexts.length });
+    log.info('Sent', logFields);
     return true;
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? String(error.code) : undefined;
