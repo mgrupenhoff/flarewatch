@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { reportWindow } from '../../src/hub/weekly-report';
+import type { HeartbeatState, Incident, Monitor } from '@flarewatch/shared';
+import { buildWeeklyReport, reportWindow } from '../../src/hub/weekly-report';
 
 const sec = (iso: string) => Date.parse(iso) / 1000;
 const LA = 'America/Los_Angeles';
@@ -57,5 +58,88 @@ describe('reportWindow', () => {
   it('hour 0 ends the week at the send time', () => {
     const window = reportWindow({ day: 'monday', hour: 0 }, 'UTC', sec('2026-12-14T00:05:00Z'));
     expect(window?.end).toBe(window?.sendAt);
+  });
+});
+
+describe('buildWeeklyReport', () => {
+  const DAY = 86400;
+  const start = 1000;
+  const window = {
+    sendAt: start + 7 * DAY,
+    previousStart: start - 7 * DAY,
+    start,
+    end: start + 7 * DAY,
+  };
+  const api: Monitor = { id: 'api', name: 'API', method: 'GET', target: 'https://api.example.com' };
+  const cron: Monitor = { id: 'cron', name: 'Cron', method: 'HEARTBEAT' } as Monitor;
+  const long = window.previousStart - DAY;
+
+  function build(
+    incidents: Incident[] = [],
+    extra: { startedAt?: number; heartbeat?: HeartbeatState } = {},
+  ) {
+    const monitor = extra.heartbeat ? cron : api;
+    const [row] = buildWeeklyReport({
+      window,
+      monitors: [monitor],
+      startedAt: new Map([[monitor.id, extra.startedAt ?? long]]),
+      incidents: new Map([[monitor.id, incidents]]),
+      heartbeats: new Map(extra.heartbeat ? [[monitor.id, extra.heartbeat]] : []),
+    }).rows;
+    if (!row) throw new Error('no report row');
+    return row;
+  }
+
+  it('reports a clean week as 100% with no incidents', () => {
+    expect(build().current).toEqual({ uptimePercent: 100, downtimeSec: 0, incidents: 0 });
+  });
+
+  it('clips an incident that spans the week boundary', () => {
+    const row = build([{ start: [start - 3600], end: start + 1800, error: ['x'] }]);
+    expect(row.current).toMatchObject({ downtimeSec: 1800, incidents: 0 });
+    expect(row.previous).toMatchObject({ downtimeSec: 3600, incidents: 1 });
+  });
+
+  it('clips uptime to when the monitor started', () => {
+    const row = build([{ start: [window.end - 864], end: window.end, error: ['x'] }], {
+      startedAt: window.end - DAY,
+    });
+    expect(row.current.uptimePercent).toBe(99);
+    expect(row.previous.uptimePercent).toBeNull();
+  });
+
+  it('counts heartbeat outcomes, misses and the largest lateness', () => {
+    const heartbeat = {
+      status: 'up',
+      runs: [
+        { at: start - 5, outcome: 'ok' },
+        { at: start + 1, outcome: 'ok' },
+        { at: start + 2, outcome: 'late', lateSec: 300 },
+        { at: start + 3, outcome: 'late', lateSec: 720 },
+        { at: start + 4, outcome: 'fail' },
+      ],
+      misses: [start + 10],
+    } as HeartbeatState;
+    expect(build([], { heartbeat }).heartbeat).toEqual({
+      ok: 1,
+      late: 2,
+      failed: 1,
+      missed: 1,
+      maxLateSec: 720,
+      complete: true,
+    });
+  });
+
+  it('marks heartbeat stats incomplete when the run cap cut into the week', () => {
+    const heartbeat = {
+      status: 'up',
+      runs: Array.from({ length: 90 }, (_, i) => ({ at: start + i, outcome: 'ok' })),
+    } as HeartbeatState;
+    expect(build([], { heartbeat }).heartbeat?.complete).toBe(false);
+  });
+
+  it('flags a monitor that is down now', () => {
+    expect(build([{ start: [start + 5], error: ['x'] }]).downNow).toBe(true);
+    expect(build([{ start: [start + 5], end: start + 9, error: ['x'] }]).downNow).toBe(false);
   });
 });

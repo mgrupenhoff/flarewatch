@@ -858,3 +858,40 @@ describe('a deferred error change', () => {
     expect(run(1180, 'HTTP 503')).toEqual([]);
   });
 });
+
+describe('MonitorHub weekly report', () => {
+  const window = (end: number) => ({
+    sendAt: end + 3600,
+    previousStart: end - 14 * DAY,
+    start: end - 7 * DAY,
+    end,
+  });
+  const end = T0 - DAY;
+
+  it('returns the weekly report once per window', () => {
+    const { hub } = createHub();
+    const records = [check('api', up())];
+    const first = hub.record(
+      T0,
+      records,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      window(end),
+    ).report;
+    expect(first?.rows.map((row) => row.monitorId)).toEqual(['api']);
+    expect(
+      hub.record(T0 + 60, records, undefined, false, undefined, undefined, window(end)).report,
+    ).toBeUndefined();
+    const next = window(end + 7 * DAY);
+    expect(
+      hub.record(T0 + 120, records, undefined, false, undefined, undefined, next).report,
+    ).toBeDefined();
+  });
+
+  it('returns no report without a window', () => {
+    const { hub } = createHub();
+    expect(hub.record(T0, [check('api', up())]).report).toBeUndefined();
+  });
+});

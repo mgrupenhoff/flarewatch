@@ -51,6 +51,7 @@ import {
 } from './alerts';
 import { applyPing, evaluateHeartbeat, withMisses, type PingKind } from './heartbeat';
 import { Incidents, type IncidentUpdate } from './incidents';
+import { buildWeeklyReport, type ReportWindow, type WeeklyReport } from './weekly-report';
 import { migrate, parseHour, parseLatest } from './schema';
 import { MAX_EARLY_RECORDS, ReservationState, RunReservations } from './run-reservation';
 import { durableObjectSql, parseJson, ROW_BYTES, setMeta, type Sql, utf8Bytes } from './sql';
@@ -96,7 +97,7 @@ function subscriberSettings(page: RecordPage, monitors: Monitor[]): string {
   return value;
 }
 
-function readHeartbeat(row: MonitorRow | undefined): HeartbeatState | null {
+function readHeartbeat(row: Pick<MonitorRow, 'heartbeat'> | undefined): HeartbeatState | null {
   return row?.heartbeat ? parseHeartbeatState(parseJson(row.heartbeat)) : null;
 }
 
@@ -147,7 +148,8 @@ export class MonitorHub extends DurableObject<Env> {
     subscribers = false,
     page?: RecordPage,
     early?: EarlyHandback,
-  ): RecordReply {
+    report?: ReportWindow,
+  ): RecordReply & { report?: WeeklyReport } {
     return this.sql.transaction(() => {
       const snapshot = new RunReservations(this.sql);
       const { last } = snapshot;
@@ -377,6 +379,7 @@ export class MonitorHub extends DurableObject<Env> {
         const reported = reports.get(alert.monitorId);
         return reported ? { ...alert, reported } : alert;
       });
+      const weekly = report && this.reportOnce(report, records);
       return {
         updates: [
           ...pendingCallbacks,
@@ -384,7 +387,32 @@ export class MonitorHub extends DurableObject<Env> {
           ...updates,
         ],
         alerts: [...currentHandback(open), ...operatorAlerts, ...warningAlerts],
+        ...(weekly && { report: weekly }),
       };
+    });
+  }
+
+  /** The weekly report for a window, or undefined once that window's report has been built. */
+  private reportOnce(window: ReportWindow, records: CheckRecord[]): WeeklyReport | undefined {
+    const [guard] = this.sql.exec<{ value: string }>(
+      "SELECT value FROM meta WHERE key = 'weekly_report'",
+    );
+    if (guard?.value === String(window.end)) return undefined;
+    setMeta(this.sql, 'weekly_report', String(window.end));
+    const rows = this.sql.exec<Pick<MonitorRow, 'id' | 'started_at' | 'heartbeat'>>(
+      'SELECT id, started_at, heartbeat FROM monitors',
+    );
+    return buildWeeklyReport({
+      window,
+      monitors: records.map(({ monitor }) => monitor),
+      startedAt: new Map(rows.flatMap((row) => (row.started_at ? [[row.id, row.started_at]] : []))),
+      incidents: this.incidents.byMonitor(),
+      heartbeats: new Map(
+        rows.flatMap((row) => {
+          const state = readHeartbeat(row);
+          return state ? [[row.id, state]] : [];
+        }),
+      ),
     });
   }
 
