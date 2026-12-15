@@ -1,8 +1,21 @@
-import { formatDateTime, formatDuration, formatPercent } from '@flarewatch/shared';
+import {
+  createLogger,
+  formatDateTime,
+  formatDuration,
+  formatPercent,
+  type EmailAlert,
+} from '@flarewatch/shared';
 import type { ReportRow, ReportWindow, WeeklyReport } from '../hub/weekly-report';
-import type { ReportMessage } from './email';
+import {
+  DEFAULT_EMAIL_MARGIN_MS,
+  sendReportEmail,
+  type AlertEmailBinding,
+  type ReportMessage,
+} from './email';
 import { singleLine, stripControlChars } from './templates/format';
 import { routes } from './webhook';
+
+const log = createLogger('WeeklyReport');
 
 /** "Dec 7 – Dec 13": the first to the last day of the week, with the year when they differ. */
 function periodLabel({ start, end }: ReportWindow, timeZone: string): string {
@@ -90,4 +103,26 @@ export function formatWeeklyReport(
     subject: `📊 FlareWatch weekly report: ${period}`,
     text: stripControlChars(sections.join('\n\n')),
   };
+}
+
+/**
+ * Sends the report to each email channel that routes any of its monitors. A failed or skipped
+ * send isn't retried: the hub has already recorded the week as sent.
+ */
+export async function sendWeeklyReports(
+  binding: AlertEmailBinding | undefined,
+  emails: EmailAlert[],
+  report: WeeklyReport,
+  timeZone: string,
+  canSend: () => boolean,
+): Promise<void> {
+  for (const email of emails) {
+    const message = formatWeeklyReport(report, email, timeZone);
+    if (!message) continue;
+    if (!canSend()) {
+      log.warn('Skipping weekly report: no subrequests left');
+      return;
+    }
+    await sendReportEmail(binding, email, message, DEFAULT_EMAIL_MARGIN_MS);
+  }
 }

@@ -36,6 +36,8 @@ import {
   routes,
   DEFAULT_WEBHOOK_TIMEOUT_MS,
 } from './notifications/webhook';
+import { reportWindow } from './hub/weekly-report';
+import { sendWeeklyReports } from './notifications/weekly-report';
 import { operatorReason, type Alert, type AlertOutcome, type AlertPolicy } from './hub/alerts';
 import type { CheckRecord } from './hub/monitor-hub';
 import { MAX_EARLY_RECORDS } from './hub/run-reservation';
@@ -203,6 +205,11 @@ export async function runChecks(
           skipErrorChanges: Boolean(config.notification?.skipErrorChangeNotification),
         }
       : undefined;
+  const timeZone = config.notification?.timeZone ?? 'UTC';
+  const window =
+    config.notification?.weeklyReport && emails.length > 0 && !triggered
+      ? reportWindow(config.notification.weeklyReport, timeZone, currentTime)
+      : undefined;
   const earlyEnabled =
     !triggered && policy !== undefined && config.notification?.summaryAfter === undefined;
   const related = new Set(
@@ -275,7 +282,7 @@ export async function runChecks(
       currentTime: at,
       downtimeSeconds: at - alert.incidentStartTime,
       reason: alert.error,
-      timeZone: config.notification?.timeZone ?? 'UTC',
+      timeZone,
       alsoDown: alert.alsoDown,
       ...(alert.ackedBy !== undefined && { ackedBy: alert.ackedBy }),
       ...(alert.reminder !== undefined && { reminder: alert.reminder }),
@@ -517,6 +524,7 @@ export async function runChecks(
   let recordStart: number;
   let recordEnd: number;
   let updates: Awaited<ReturnType<typeof hub.record>>['updates'];
+  let report: Awaited<ReturnType<typeof hub.record>>['report'];
   let finalOutcomes: AlertOutcome[] = [];
   let alertConfirmationMs: number | undefined;
   try {
@@ -550,10 +558,11 @@ export async function runChecks(
       policy,
       subscribers,
       deps.pageConfig ?? {},
-      ...(token ? [{ token, released }] : []),
+      token ? { token, released } : undefined,
+      window,
     );
     recordEnd = performance.now();
-    updates = reply.updates;
+    ({ updates, report } = reply);
     if (reply.alerts.length > 0) finalOutcomes = await deliver(reply.alerts);
   } finally {
     pendingEarly.clear();
@@ -567,6 +576,7 @@ export async function runChecks(
       alertConfirmationMs = performance.now() - confirmationStart;
     }
   }
+  if (report) await sendWeeklyReports(env.ALERT_EMAIL, emails, report, timeZone, () => spend(true));
 
   for (const update of updates) {
     const monitor = monitors.get(update.monitorId);

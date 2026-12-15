@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { ReportRow, WeekStats, WeeklyReport } from '../../src/hub/weekly-report';
-import { formatWeeklyReport } from '../../src/notifications/weekly-report';
+import { formatWeeklyReport, sendWeeklyReports } from '../../src/notifications/weekly-report';
 
 const DAY = 86400;
 const MONDAY = Date.UTC(2026, 11, 7) / 1000;
@@ -112,5 +112,28 @@ describe('formatWeeklyReport', () => {
   it('keeps a monitor name on one line', () => {
     const rows = [row('web', 'Web\nBcc: x', { downNow: true })];
     expect(formatWeeklyReport(report(rows), {}, 'UTC')?.text).toContain('\nWeb Bcc: x\n');
+  });
+});
+
+describe('sendWeeklyReports', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const ops = { from: 'alerts@example.test', to: 'ops@example.test' };
+
+  it('skips the report when the run has no subrequests left', async () => {
+    const sent: unknown[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await sendWeeklyReports(
+      { send: async (message) => void sent.push(message) },
+      [ops],
+      report([row('api', 'API')]),
+      'UTC',
+      () => false,
+    );
+
+    expect(sent).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[0])).toContain('Skipping weekly report');
   });
 });
