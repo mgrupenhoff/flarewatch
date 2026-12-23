@@ -152,6 +152,21 @@ To keep addresses out of a public fork, put them in the `FLAREWATCH_ALERT_EMAILS
 
 Pass a list of entries to alert multiple addresses or route different monitors to each one. Each entry sends one message per alert (or one summary when `summaryAfter` triggers) and counts as one alert channel in the check run's subrequest budget.
 
+## Weekly report
+
+A weekly email summarizes each monitor's last full week: its uptime next to the week before, the downtime and incidents, and for heartbeat jobs the late, missed and failed runs. Monitors with no problems are grouped at the end (incomplete run history, no data and all good). The email is styled like the status page, with a plain text version for mail apps that don't show HTML. With `PUBLIC_ORIGIN` set, it links to that week on the [Report page](status-page.md#weekly-report). `weeklyReport` controls only the email; the page is there without it.
+
+The report goes only to email channels, which are `notification.email` and `FLAREWATCH_ALERT_EMAILS`. Each channel gets the monitors it routes, so the `monitors` list works as it does for alerts, and a channel that routes none gets no report. `skipNotificationIds` silences alerts only; those monitors still appear in the report. Webhook channels never get it. When a report is due, the check run sets aside one subrequest for each receiving email channel before planning checks and alerts; if the run doesn't have enough subrequests left, a later run within 24 hours sends it. Turn it on in `packages/config/src/worker.ts`:
+
+```ts
+notification: {
+  email: { from: 'alerts@example.com', to: 'you@example.com' },
+  weeklyReport: { day: 'monday', hour: 9 },
+},
+```
+
+`weeklyReport: {}` uses the defaults, Monday at 09:00. `day` is a lowercase weekday name and `hour` is 0 to 23 in `notification.timeZone` (UTC by default). The report goes out in the first scheduled check run after that time and within 24 hours of it; triggered runs never send it. Reports are at least six days apart, so after you change `day` or `timeZone` the next report may skip or repeat a few days. A report isn't sent again if its delivery fails or the run stops after the hub built it.
+
 ## Channels
 
 | Template                   | URL                                                                                                | Also needs                                                               |
@@ -190,6 +205,7 @@ Leave out `template` and write the payload yourself. `$MSG` is replaced with the
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `gracePeriod`                 | Minutes a check monitor stays down before the alert goes out. Heartbeats use their own `graceSeconds`.                |
 | `timeZone`                    | Time zone for times in messages, an IANA name such as `Europe/Helsinki`. Defaults to UTC.                             |
-| `skipNotificationIds`         | Monitor IDs that never alert.                                                                                         |
+| `weeklyReport`                | Email a weekly summary, on `day` (default `monday`) at `hour` (default 9). See [Weekly report](#weekly-report).       |
+| `skipNotificationIds`         | Monitor IDs that never alert (they still appear in the weekly report).                                                |
 | `skipErrorChangeNotification` | Don't alert again when a down monitor's error changes.                                                                |
 | `reminderEveryChecks`         | Set on a monitor, not here. Check runs between reminders while it stays down. See [Reminders](monitors.md#reminders). |

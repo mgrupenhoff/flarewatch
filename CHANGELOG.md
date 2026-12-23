@@ -2,6 +2,12 @@
 
 All notable changes to FlareWatch will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Set `notification.weeklyReport` to email each email channel a weekly summary of the monitors it routes, with uptime against the week before, downtime, incidents and heartbeat runs. See [Weekly report](docs/alerts.md#weekly-report).
+
 ## 3.9.0 - 2026-12-20
 
 ### Added

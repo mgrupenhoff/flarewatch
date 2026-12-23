@@ -11,7 +11,10 @@ export type AlertEmailMessage = {
   to: string[];
   subject: string;
   text: string;
+  html?: string;
 };
+
+export type EmailContent = { subject: string; text: string; html?: string };
 
 export type AlertEmailBinding = {
   send(message: AlertEmailMessage): Promise<unknown>;
@@ -20,29 +23,52 @@ export type AlertEmailBinding = {
 const MISSING_BINDING =
   'ALERT_EMAIL binding is missing: add [[send_email]] name = "ALERT_EMAIL" to services/worker/wrangler.toml';
 
-export async function sendAlertEmail(
+export function logMissingEmailBinding(): void {
+  log.error(MISSING_BINDING);
+}
+
+export function sendAlertEmail(
   binding: AlertEmailBinding | undefined,
   entry: EmailAlert,
   contexts: NotificationContext[],
   timeoutMs?: number,
 ): Promise<boolean> {
+  const ctx = contexts.length > 1 ? summaryContext(contexts) : contexts[0]!;
+  const message = formatEmailAlert(buildTemplateContext(ctx));
+  return deliver(binding, entry, message, timeoutMs, { kind: 'alert', monitors: contexts.length });
+}
+
+export function sendReportEmail(
+  binding: AlertEmailBinding | undefined,
+  entry: EmailAlert,
+  message: EmailContent,
+  timeoutMs?: number,
+): Promise<boolean> {
+  return deliver(binding, entry, message, timeoutMs, { kind: 'report' });
+}
+
+async function deliver(
+  binding: AlertEmailBinding | undefined,
+  entry: EmailAlert,
+  content: EmailContent,
+  timeoutMs: number | undefined,
+  logFields: { kind: 'alert'; monitors: number } | { kind: 'report' },
+): Promise<boolean> {
   if (!binding) {
-    log.error(MISSING_BINDING);
+    logMissingEmailBinding();
     return false;
   }
-  const ctx = contexts.length > 1 ? summaryContext(contexts) : contexts[0]!;
-  const { subject, text } = formatEmailAlert(buildTemplateContext(ctx));
   try {
-    const sending = binding.send({ from: entry.from, to: [entry.to], subject, text });
+    const sending = binding.send({ from: entry.from, to: [entry.to], ...content });
     await (timeoutMs !== undefined ? withTimeout(sending, timeoutMs) : sending);
-    log.info('Sent', { monitors: contexts.length });
+    log.info('Sent', logFields);
     return true;
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? String(error.code) : undefined;
     const cause = getErrorMessage(error)
       .replaceAll(entry.to, '<recipient>')
       .replaceAll(entry.from, '<sender>');
-    log.error('Error', { ...(code ? { code } : {}), error: cause });
+    log.error('Error', { kind: logFields.kind, ...(code ? { code } : {}), error: cause });
     return false;
   }
 }

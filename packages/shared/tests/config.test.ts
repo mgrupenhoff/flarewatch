@@ -144,6 +144,25 @@ describe('config validation', () => {
         'summaryAfter',
       );
   });
+  it('accepts weeklyReport with defaults and hour 0', () => {
+    expect(configIssues({ monitors: [], notification: { weeklyReport: {} } })).toEqual([]);
+    expect(configIssues({ monitors: [], notification: { weeklyReport: { hour: 0 } } })).toEqual([]);
+    expect(
+      configIssues({ monitors: [], notification: { weeklyReport: { day: 'friday', hour: 23 } } }),
+    ).toEqual([]);
+  });
+  it.each([
+    [{ weekday: 'monday' }, 'unknown field "weekday"'],
+    [{ hour: -1 }, 'hour must be an integer from 0 to 23'],
+    [{ hour: 24 }, 'hour must be an integer from 0 to 23'],
+    [{ hour: 9.5 }, 'hour must be an integer from 0 to 23'],
+    [{ day: 'Monday' }, 'day must be one of'],
+    [{ day: 'someday' }, 'day must be one of'],
+  ])('rejects invalid weeklyReport %j', (weeklyReport, expected) => {
+    expect(configIssues({ monitors: [], notification: { weeklyReport } }).join('\n')).toContain(
+      expected,
+    );
+  });
   it('accepts domain expiry settings and rejects invalid domain targets or windows', () => {
     expect(
       configIssues(

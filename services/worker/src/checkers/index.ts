@@ -221,7 +221,7 @@ function primaryCost(monitor: Monitor): number {
 }
 
 /** Subrequests a run has for its checks once the hub and each webhook have theirs. */
-function checkRoom(webhooks: number): number {
+export function checkRoom(webhooks: number): number {
   return SUBREQUEST_LIMIT - RESERVED_SUBREQUESTS - webhooks;
 }
 

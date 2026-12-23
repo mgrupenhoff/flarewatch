@@ -1,15 +1,6 @@
 import { subscriberToken } from '../subscriber-tokens';
-
+import { escapeHtml } from './escape-html';
 import type { SubscriberMessage } from './subscriber-sender';
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 export async function subscriberMail(
   from: string,

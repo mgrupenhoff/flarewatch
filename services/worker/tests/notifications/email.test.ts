@@ -8,7 +8,11 @@ import {
 import { runChecks, type WorkerDeps } from '../../src/index';
 import { plannedAlertChannels } from '../../src/checkers';
 import { createNotifier } from '../../src/notifications/webhook';
-import { sendAlertEmail, type AlertEmailMessage } from '../../src/notifications/email';
+import {
+  sendAlertEmail,
+  sendReportEmail,
+  type AlertEmailMessage,
+} from '../../src/notifications/email';
 import { createHub, hubNamespace } from '../helpers/hub';
 import type { Env } from '../../src/env';
 
@@ -379,5 +383,42 @@ describe('Cloudflare ALERT_EMAIL operator alerts', () => {
     expect(checked).toBeGreaterThan(0);
     // 3 reserved for hub + 2 per DOMAIN check + 1 per email send must stay <= 50.
     expect(3 + checked * 2 + sent).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('sendReportEmail', () => {
+  const entry = { from: 'alerts@example.test', to: 'ops@example.test' };
+  const message = { subject: 'Weekly', text: 'All good!' };
+
+  it('sends the given subject and text to the entry addresses', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    expect(await sendReportEmail({ send }, entry, message)).toBe(true);
+    expect(send).toHaveBeenCalledWith({
+      from: 'alerts@example.test',
+      to: ['ops@example.test'],
+      subject: 'Weekly',
+      text: 'All good!',
+    });
+  });
+
+  it('returns false and logs the missing binding', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await sendReportEmail(undefined, entry, message)).toBe(false);
+    expect(spy.mock.calls.map((c) => String(c[0])).join('\n')).toContain('ALERT_EMAIL');
+    spy.mockRestore();
+  });
+
+  it('redacts the addresses from a send error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = new Error('rejected ops@example.test from alerts@example.test');
+    expect(await sendReportEmail({ send: vi.fn().mockRejectedValue(err) }, entry, message)).toBe(
+      false,
+    );
+    const logged = spy.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(logged).toContain('"kind":"report"');
+    expect(logged).toContain('<recipient>');
+    expect(logged).not.toContain('ops@example.test');
+    expect(logged).not.toContain('alerts@example.test');
+    spy.mockRestore();
   });
 });

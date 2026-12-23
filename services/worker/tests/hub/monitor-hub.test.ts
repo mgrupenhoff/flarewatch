@@ -965,3 +965,68 @@ describe('a deferred error change', () => {
     expect(run(1180, 'HTTP 503')).toEqual([]);
   });
 });
+
+describe('MonitorHub weekly report', () => {
+  const window = (end: number) => ({
+    previousStart: end - 14 * DAY,
+    start: end - 7 * DAY,
+    end,
+  });
+  const end = T0 - DAY;
+
+  it('returns the weekly report once per window', () => {
+    const { hub } = createHub();
+    const records = [check('api', up())];
+    const first = hub.record(
+      T0,
+      records,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      window(end),
+    ).report;
+    expect(first?.rows.map((row) => row.monitorId)).toEqual(['api']);
+    expect(
+      hub.record(
+        T0 + 60,
+        records,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        window(end),
+      ).report,
+    ).toBeUndefined();
+    const next = window(end + 7 * DAY);
+    expect(
+      hub.record(T0 + 120, records, undefined, false, undefined, undefined, undefined, false, next)
+        .report,
+    ).toBeDefined();
+  });
+
+  it('skips overlapping windows without moving the watermark', () => {
+    const { hub, db } = createHub();
+    const records = [check('api', up())];
+    const call = (now: number, w: ReturnType<typeof window>) =>
+      hub.record(now, records, undefined, false, undefined, undefined, undefined, false, w).report;
+
+    expect(call(T0, window(end))).toBeDefined();
+    expect(call(T0 + 60, window(end + DAY))).toBeUndefined();
+    expect(call(T0 + 120, window(end - 13 * 3600))).toBeUndefined();
+    expect(call(T0 + 180, window(end + 6 * DAY - 2 * 3600 - 1))).toBeUndefined();
+    expect(db.prepare("SELECT value FROM meta WHERE key = 'weekly_report'").all()).toEqual([
+      { value: String(end) },
+    ]);
+    expect(call(T0 + 240, window(end + 6 * DAY - 2 * 3600))).toBeDefined();
+  });
+
+  it('returns no report without a window', () => {
+    const { hub } = createHub();
+    expect(hub.record(T0, [check('api', up())]).report).toBeUndefined();
+  });
+});

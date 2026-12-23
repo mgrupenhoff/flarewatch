@@ -33,6 +33,12 @@ import {
   type HubView,
   type PageConfig,
 } from '@flarewatch/shared';
+import {
+  buildWeeklyReport,
+  MIN_REPORT_GAP,
+  type ReportWindow,
+  type WeeklyReport,
+} from '@flarewatch/shared/weekly-report';
 import type { Env } from '../env';
 import {
   Subscribers,
@@ -82,7 +88,12 @@ type MonitorRow = {
 /** One check run's samples: monitor id to [latency, location]. */
 type Samples = Record<string, [number, string]>;
 type RecordPage = Pick<PageConfig, 'subscribers' | 'visibility'>;
-type RecordReply = { callbackClaim?: number; updates: IncidentUpdate[]; alerts: Alert[] };
+type RecordReply = {
+  callbackClaim?: number;
+  updates: IncidentUpdate[];
+  alerts: Alert[];
+  report?: WeeklyReport;
+};
 type EarlyHandback = { token: string; released: number[] };
 
 function subscriberSettings(page: RecordPage, monitors: Monitor[]): string {
@@ -98,7 +109,7 @@ function subscriberSettings(page: RecordPage, monitors: Monitor[]): string {
   return value;
 }
 
-function readHeartbeat(row: MonitorRow | undefined): HeartbeatState | null {
+function readHeartbeat(row: Pick<MonitorRow, 'heartbeat'> | undefined): HeartbeatState | null {
   return row?.heartbeat ? parseHeartbeatState(parseJson(row.heartbeat)) : null;
 }
 
@@ -155,6 +166,7 @@ export class MonitorHub extends DurableObject<Env> {
     early?: EarlyHandback,
     startedMs?: number,
     callbacks = false,
+    report?: ReportWindow,
   ): RecordReply {
     return this.sql.transaction(() => {
       const snapshot = new RunReservations(this.sql);
@@ -428,10 +440,25 @@ export class MonitorHub extends DurableObject<Env> {
         ...(own?.batches.flatMap((batch) => batch.updates) ?? []),
         ...updates,
       ];
+      const weekly = report && this.reportOnce(report, monitors);
       return {
         ...(callbacks ? claimCallbacks(this.sql, run, now, changes) : { updates: changes }),
         alerts: [...currentHandback(open), ...operatorAlerts, ...warningAlerts],
+        ...(weekly && { report: weekly }),
       };
+    });
+  }
+
+  private reportOnce(window: ReportWindow, monitors: Monitor[]): WeeklyReport | undefined {
+    const [guard] = this.sql.exec<{ value: string }>(
+      "SELECT value FROM meta WHERE key = 'weekly_report'",
+    );
+    if (guard && window.end - Number(guard.value) < MIN_REPORT_GAP) return undefined;
+    setMeta(this.sql, 'weekly_report', String(window.end));
+    return buildWeeklyReport({
+      window,
+      monitors,
+      states: this.view().monitors,
     });
   }
 

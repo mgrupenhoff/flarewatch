@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./schedule": "./src/schedule.ts",
     "./utils": "./src/utils.ts",
+    "./weekly-report": "./src/weekly-report.ts",
     "./initial-run": "./src/initial-run.ts",
     "./testing/*": "./tests/helpers/*.ts"
   },

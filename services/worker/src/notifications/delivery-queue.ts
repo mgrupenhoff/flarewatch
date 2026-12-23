@@ -1,3 +1,6 @@
+// Leave headroom under https://developers.cloudflare.com/workers/platform/limits/#simultaneous-open-connections.
+export const OPERATOR_CONCURRENCY = 4;
+
 export class DeliveryQueue {
   private readonly pending = new Map<string, (() => Promise<void>)[]>();
   private readonly active = new Set<string>();

@@ -24,11 +24,16 @@ import {
   affordableChecks,
   checkInterval,
   checkMonitor,
+  checkRoom,
   plannedAlertChannels,
   probeHeadroom,
   runBudget,
 } from './checkers';
-import { DEFAULT_EMAIL_MARGIN_MS, sendAlertEmail } from './notifications/email';
+import {
+  DEFAULT_EMAIL_MARGIN_MS,
+  logMissingEmailBinding,
+  sendAlertEmail,
+} from './notifications/email';
 import {
   createNotifier,
   formatNotificationMessage,
@@ -36,10 +41,12 @@ import {
   routes,
   DEFAULT_WEBHOOK_TIMEOUT_MS,
 } from './notifications/webhook';
+import { reportWindow, type ReportWindow } from '@flarewatch/shared/weekly-report';
+import { reportChannels, sendWeeklyReports } from './notifications/weekly-report';
 import { operatorReason, type Alert, type AlertOutcome, type AlertPolicy } from './hub/alerts';
 import type { CheckRecord } from './hub/monitor-hub';
 import { MAX_EARLY_RECORDS } from './hub/run-reservation';
-import { DeliveryQueue } from './notifications/delivery-queue';
+import { DeliveryQueue, OPERATOR_CONCURRENCY } from './notifications/delivery-queue';
 
 function checkDue(monitor: MonitorTarget, minute: number): boolean {
   let hash = 0;
@@ -58,9 +65,6 @@ const log = createLogger('Worker');
  */
 const TRIGGER_WINDOW_MS = 20_000;
 const TRIGGER_DELIVERY_MS = 27_000;
-
-// Leave headroom under https://developers.cloudflare.com/workers/platform/limits/#simultaneous-open-connections.
-const OPERATOR_CONCURRENCY = 4;
 
 function webhookDestination(webhook: Webhook): string {
   const url = URL.parse(webhook.url);
@@ -156,8 +160,27 @@ export async function runChecks(
     (monitor): monitor is MonitorTarget =>
       monitor.method !== 'HEARTBEAT' && checkDue(monitor, minute),
   );
+  const timeZone = config.notification?.timeZone ?? 'UTC';
   const callbacks = Boolean(config.callbacks?.onIncident || config.callbacks?.onStatusChange);
-  const reservedRequests = spentSubrequests + Number(callbacks);
+  const baseReserved = spentSubrequests + Number(callbacks);
+  const reportEmails = reportChannels(emails, config.monitors);
+  const dueReport =
+    config.notification?.weeklyReport && reportEmails.length > 0 && !triggered
+      ? reportWindow(config.notification.weeklyReport, timeZone, currentTime)
+      : undefined;
+  let window: ReportWindow | undefined;
+  let reportRequests = 0;
+  if (dueReport) {
+    if (!env.ALERT_EMAIL) {
+      logMissingEmailBinding();
+    } else if (reportEmails.length <= checkRoom(0) - baseReserved) {
+      window = dueReport;
+      reportRequests = reportEmails.length;
+    } else {
+      log.warn('Skipping weekly report: no subrequests left');
+    }
+  }
+  const reservedRequests = baseReserved + reportRequests;
   const reservedChannels = plannedAlertChannels(due, channels, reservedRequests);
   const checks = affordableChecks(due, reservedChannels, reservedRequests, minute);
   const dueIds = new Set(checks.map((monitor) => monitor.id));
@@ -291,7 +314,7 @@ export async function runChecks(
       currentTime: at,
       downtimeSeconds: at - alert.incidentStartTime,
       reason: alert.error,
-      timeZone: config.notification?.timeZone ?? 'UTC',
+      timeZone,
       alsoDown: alert.alsoDown,
       ...(alert.ackedBy !== undefined && { ackedBy: alert.ackedBy }),
       ...(alert.reminder !== undefined && { reminder: alert.reminder }),
@@ -574,6 +597,7 @@ export async function runChecks(
       token ? { token, released } : undefined,
       startedAt,
       callbacks,
+      window,
     );
     recordEnd = performance.now();
     if (reply.alerts.length > 0) finalOutcomes = await deliver(reply.alerts);
@@ -589,7 +613,6 @@ export async function runChecks(
       alertConfirmationMs = performance.now() - confirmationStart;
     }
   }
-
   for (const update of reply.updates) {
     const monitor = monitors.get(update.monitorId);
     if (!monitor) continue;
@@ -620,6 +643,16 @@ export async function runChecks(
     }
   }
   if (reply.callbackClaim !== undefined) await hub.confirmAlerts([], reply.callbackClaim);
+
+  if (reply.report && env.ALERT_EMAIL) {
+    await sendWeeklyReports(
+      env.ALERT_EMAIL,
+      reportEmails,
+      reply.report,
+      timeZone,
+      env.PUBLIC_ORIGIN,
+    );
+  }
 
   log.info('Complete', {
     monitors: records.length,
