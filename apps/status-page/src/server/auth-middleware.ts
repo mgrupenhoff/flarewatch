@@ -108,9 +108,10 @@ async function authorize(opts: RequestServerOptions<any, any>): Promise<Middlewa
       return next();
     }
 
-    // A check-now call is an outbound check, maybe a paid Globalping one, so it
-    // counts for every caller, signed in or not. Once: the Basic branch skips it.
-    const countsEveryCall = pathname === '/api/admin/check';
+    // A check-now call is an outbound check, maybe a paid Globalping one, and a report
+    // call sends email, so they count for every caller, signed in or not. Once: the
+    // Basic branch skips them.
+    const countsEveryCall = pathname === '/api/admin/check' || pathname === '/api/admin/report';
     if (countsEveryCall && (await overSignInLimit(env, request))) {
       return jsonError('Too many attempts', 429);
     }

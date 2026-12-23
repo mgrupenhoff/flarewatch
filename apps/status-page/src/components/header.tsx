@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { IconFlame, IconHistory } from '@tabler/icons-react';
+import { IconFlame, IconHistory, IconReport } from '@tabler/icons-react';
 import type { PageConfig } from '@flarewatch/shared';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { SubscribeMenu } from '@/components/subscribe-form';
@@ -7,6 +7,11 @@ import { UserMenu } from '@/components/user-menu';
 import type { SubscriberSettings } from '@/lib/config';
 import type { Session } from '@/lib/session';
 import { cn } from '@/lib/utils';
+
+const NAV_LINK_CLASSES = cn(
+  buttonVariants({ variant: 'ghost', size: 'sm' }),
+  'aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+);
 
 interface HeaderProps {
   config?: PageConfig;
@@ -40,16 +45,17 @@ export function Header({ config, subscribers, session, visitorView }: HeaderProp
               <SubscribeMenu siteKey={subscribers.siteKey} />
             )}
 
-            <Link
-              to="/history"
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
-              )}
-            >
+            <Link to="/history" className={NAV_LINK_CLASSES}>
               <IconHistory />
               <span className="max-sm:sr-only">History</span>
             </Link>
+
+            {audience === 'operator' && (
+              <Link to="/report" className={NAV_LINK_CLASSES}>
+                <IconReport />
+                <span className="max-sm:sr-only">Report</span>
+              </Link>
+            )}
 
             {session.viewer !== 'visitor' && (
               <UserMenu

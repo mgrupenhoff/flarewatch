@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { signInAs } from './auth';
 import { test } from './fixtures';
 
 // Static assets bypass the Worker, so they do not spend the request budget.
@@ -42,6 +43,29 @@ test('History hover and cached navigation add no server calls', async ({ page })
   await history.click();
   await expect(page).toHaveURL(/\/history\?/);
   expect(calls).toEqual(['GET /']);
+});
+
+test('Report hover and navigation add no server calls for the operator', async ({ page }) => {
+  await signInAs(page, 'operator@e2e.test');
+  await expect(page).toHaveURL(/\/$/);
+  const calls = trackServerCalls(page);
+  await page.reload();
+  await settle(page, calls);
+  expect(calls).toEqual(['GET /']);
+
+  const report = page.getByRole('banner').getByRole('link', { name: 'Report' });
+  await report.hover();
+  await page.waitForTimeout(800);
+  await report.click();
+  await expect(page).toHaveURL(/\/report\?week=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole('heading', { name: 'Weekly report' })).toBeVisible();
+  expect(calls).toEqual(['GET /']);
+});
+
+test('a visitor asking for the report lands on the home page', async ({ page }) => {
+  await page.goto('/report?week=2026-12-14');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Report' })).toHaveCount(0);
 });
 
 test('a cached monitor hover and navigation reuse its latency without server calls', async ({

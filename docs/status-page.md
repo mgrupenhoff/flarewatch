@@ -16,10 +16,11 @@ As the operator, the same pages show you everything:
 - private monitors, with a Private badge
 - the ping URL of each heartbeat
 - a **Check now** button on each check monitor's page
+- the [weekly report](#weekly-report)
 - buttons to add, edit and delete maintenance windows on History
 - an announcement form on History, and controls to edit or delete announcements
 
-Password attempts, provider sign-ins, check-now presses and scripted admin calls share a limit of 5 a minute per IP. Cloudflare counts it in each of its locations, and only roughly, so it slows down guessing but is not an exact cap. A session lasts 14 days. Signing out ends it at once where you are, but Cloudflare can take a minute or more to pass that on to its other locations.
+Password attempts, provider sign-ins, check-now presses, emailed reports and scripted admin calls share a limit of 5 a minute per IP. Cloudflare counts it in each of its locations, and only roughly, so it slows down guessing but is not an exact cap. A session lasts 14 days. Signing out ends it at once where you are, but Cloudflare can take a minute or more to pass that on to its other locations.
 
 **Check now** runs that monitor's check once and shows the result under the button: up or down, the response time, where it ran from, and the error if it failed. It saves nothing. The page, History and alerts still show the last scheduled check run until the next one. Each press counts against the sign-in limit of 5 per minute per IP, because each one sends a real request to the target, directly or through Globalping or a proxy.
 
@@ -128,6 +129,14 @@ Months with fewer than 31 days get no run, so this one skips November and runs a
 - When the clocks go forward and skip a run's start time, that run starts at the moment they jump. A 02:30 run starts at 03:00 that night. When the clocks go back and 02:30 comes twice, the run starts at the first one.
 - The dashboard shows the current or next run. History lists each run in its month. Covered monitors send no down alerts during a run.
 - History keeps a repeating window for 90 days after `until` plus the length of one run. One without `until` stays until you delete it.
+
+## Weekly report
+
+The **Report** page, for the operator only, shows one finished week at a time: which monitors had problems, their uptime next to the week before, and the late, missed and failed runs of heartbeat jobs. It needs no setup. `notification.weeklyReport` controls only the [weekly email](alerts.md#weekly-report), and its `day` also sets the day the page's weeks start on, in `notification.timeZone` (Monday and UTC by default).
+
+The page works each week out from the saved history, so it goes back about 90 days. Move a week at a time with the arrows, or pick one from the list between them. The hub keeps each job's last 90 runs and 90 misses, so for a job that runs more than about once a day, older weeks say their run history is incomplete. A monitor you remove from the config also leaves past reports.
+
+**Email this report** sends the week you are viewing to your [email channels](alerts.md#cloudflare-email) right away. It works without `weeklyReport`, and the scheduled email still goes out. Each press counts against the sign-in limit of 5 per minute per IP.
 
 ## Incident acknowledgement
 
@@ -281,7 +290,7 @@ GET returns 405 because the endpoint does not offer an SSE stream.
 
 ### Admin endpoints
 
-These need the operator's sign-in: the session cookie, or the password sign-in's username and password in a Basic `Authorization` header. Each Basic call counts against the sign-in limit of 5 per minute per IP, and so does every check-now call, signed in or not. Answers are never cached. A call without the operator's sign-in gets 401. A call gets 403 when no sign-in is set up, or when a write comes from another origin. A call over the sign-in limit gets 429 with `Too many attempts`.
+These need the operator's sign-in: the session cookie, or the password sign-in's username and password in a Basic `Authorization` header. Each Basic call counts against the sign-in limit of 5 per minute per IP, and so does every check-now or report call, signed in or not. Answers are never cached. A call without the operator's sign-in gets 401. A call gets 403 when no sign-in is set up, or when a write comes from another origin. A call over the sign-in limit gets 429 with `Too many attempts`.
 
 | URL                        | Does                                                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -289,6 +298,7 @@ These need the operator's sign-in: the session cookie, or the password sign-in's
 | `/api/admin/announcements` | Lists, adds, edits and deletes [announcements](#announcements).                                                                                                  |
 | `/api/admin/ack`           | Acknowledges the open incident for `POST {"id":"<monitor>"}`.                                                                                                    |
 | `/api/admin/check`         | `POST {"id": "<monitor>"}` (with optional `"via": <index>` to pick one configured place) runs that check monitor once and returns the result, without saving it. |
+| `/api/admin/report`        | `POST {"week": "2026-12-14"}` emails the finished week starting that day to your email channels and returns how many were sent and failed.                       |
 
 ```bash
 curl -fsS -u 'admin:your-password' -H 'Content-Type: application/json' \

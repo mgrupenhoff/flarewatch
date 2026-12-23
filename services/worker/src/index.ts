@@ -47,6 +47,7 @@ import { operatorReason, type Alert, type AlertOutcome, type AlertPolicy } from 
 import type { CheckRecord } from './hub/monitor-hub';
 import { MAX_EARLY_RECORDS } from './hub/run-reservation';
 import { DeliveryQueue, OPERATOR_CONCURRENCY } from './notifications/delivery-queue';
+import { handleReportEmail } from './report-email';
 
 function checkDue(monitor: MonitorTarget, minute: number): boolean {
   let hash = 0;
@@ -710,6 +711,10 @@ const Worker = {
     }
     if (url.pathname.startsWith(CHECK_NOW_PREFIX) && request.method === 'POST') {
       return handleCheckNow(request, env, deps);
+    }
+    if (url.pathname === '/report/email' && request.method === 'POST') {
+      const emails = alertEmails(deps.staticConfig, env.FLAREWATCH_ALERT_EMAILS);
+      return handleReportEmail(request, env, deps.staticConfig, emails);
     }
 
     if (url.pathname === '/subscribers' || url.pathname.startsWith('/subscribers/'))

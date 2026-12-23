@@ -14,6 +14,7 @@ import { Route as FeedDotatomRouteImport } from './routes/feed[.]atom'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as ApiBadgeRouteImport } from './routes/api/badge'
 import { Route as ApiBadgeDotsvgRouteImport } from './routes/api/badge[.]svg'
@@ -30,6 +31,7 @@ import { Route as ApiAdminAckRouteImport } from './routes/api/admin/ack'
 import { Route as ApiAdminAnnouncementsRouteImport } from './routes/api/admin/announcements'
 import { Route as ApiAdminCheckRouteImport } from './routes/api/admin/check'
 import { Route as ApiAdminMaintenancesRouteImport } from './routes/api/admin/maintenances'
+import { Route as ApiAdminReportRouteImport } from './routes/api/admin/report'
 import { Route as ApiAdminSessionRouteImport } from './routes/api/admin/session'
 
 const IndexRoute = IndexRouteImport.update({
@@ -55,6 +57,11 @@ const LoginRoute = LoginRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubscribeRoute = SubscribeRouteImport.update({
@@ -137,6 +144,11 @@ const ApiAdminMaintenancesRoute = ApiAdminMaintenancesRouteImport.update({
   path: '/api/admin/maintenances',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminReportRoute = ApiAdminReportRouteImport.update({
+  id: '/api/admin/report',
+  path: '/api/admin/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminSessionRoute = ApiAdminSessionRouteImport.update({
   id: '/api/admin/session',
   path: '/api/admin/session',
@@ -149,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/report': typeof ReportRoute
   '/subscribe': typeof SubscribeRouteWithChildren
   '/api/badge': typeof ApiBadgeRoute
   '/api/badge.svg': typeof ApiBadgeDotsvgRoute
@@ -165,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/check': typeof ApiAdminCheckRoute
   '/api/admin/maintenances': typeof ApiAdminMaintenancesRoute
+  '/api/admin/report': typeof ApiAdminReportRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
 }
 export interface FileRoutesByTo {
@@ -173,6 +187,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/report': typeof ReportRoute
   '/subscribe': typeof SubscribeRouteWithChildren
   '/api/badge': typeof ApiBadgeRoute
   '/api/badge.svg': typeof ApiBadgeDotsvgRoute
@@ -189,6 +204,7 @@ export interface FileRoutesByTo {
   '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/check': typeof ApiAdminCheckRoute
   '/api/admin/maintenances': typeof ApiAdminMaintenancesRoute
+  '/api/admin/report': typeof ApiAdminReportRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
 }
 export interface FileRoutesById {
@@ -198,6 +214,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/report': typeof ReportRoute
   '/subscribe': typeof SubscribeRouteWithChildren
   '/api/badge': typeof ApiBadgeRoute
   '/api/badge.svg': typeof ApiBadgeDotsvgRoute
@@ -214,6 +231,7 @@ export interface FileRoutesById {
   '/api/admin/announcements': typeof ApiAdminAnnouncementsRoute
   '/api/admin/check': typeof ApiAdminCheckRoute
   '/api/admin/maintenances': typeof ApiAdminMaintenancesRoute
+  '/api/admin/report': typeof ApiAdminReportRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
 }
 export interface FileRouteTypes {
@@ -224,6 +242,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/mcp'
+    | '/report'
     | '/subscribe'
     | '/api/badge'
     | '/api/badge.svg'
@@ -240,6 +259,7 @@ export interface FileRouteTypes {
     | '/api/admin/announcements'
     | '/api/admin/check'
     | '/api/admin/maintenances'
+    | '/api/admin/report'
     | '/api/admin/session'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -248,6 +268,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/mcp'
+    | '/report'
     | '/subscribe'
     | '/api/badge'
     | '/api/badge.svg'
@@ -264,6 +285,7 @@ export interface FileRouteTypes {
     | '/api/admin/announcements'
     | '/api/admin/check'
     | '/api/admin/maintenances'
+    | '/api/admin/report'
     | '/api/admin/session'
   id:
     | '__root__'
@@ -272,6 +294,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/mcp'
+    | '/report'
     | '/subscribe'
     | '/api/badge'
     | '/api/badge.svg'
@@ -288,6 +311,7 @@ export interface FileRouteTypes {
     | '/api/admin/announcements'
     | '/api/admin/check'
     | '/api/admin/maintenances'
+    | '/api/admin/report'
     | '/api/admin/session'
   fileRoutesById: FileRoutesById
 }
@@ -297,6 +321,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
+  ReportRoute: typeof ReportRoute
   SubscribeRoute: typeof SubscribeRouteWithChildren
   ApiBadgeRoute: typeof ApiBadgeRoute
   ApiBadgeDotsvgRoute: typeof ApiBadgeDotsvgRoute
@@ -311,6 +336,7 @@ export interface RootRouteChildren {
   ApiAdminAnnouncementsRoute: typeof ApiAdminAnnouncementsRoute
   ApiAdminCheckRoute: typeof ApiAdminCheckRoute
   ApiAdminMaintenancesRoute: typeof ApiAdminMaintenancesRoute
+  ApiAdminReportRoute: typeof ApiAdminReportRoute
   ApiAdminSessionRoute: typeof ApiAdminSessionRoute
 }
 
@@ -349,6 +375,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subscribe': {
@@ -463,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminMaintenancesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/report': {
+      id: '/api/admin/report'
+      path: '/api/admin/report'
+      fullPath: '/api/admin/report'
+      preLoaderRoute: typeof ApiAdminReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/session': {
       id: '/api/admin/session'
       path: '/api/admin/session'
@@ -493,6 +533,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
+  ReportRoute: ReportRoute,
   SubscribeRoute: SubscribeRouteWithChildren,
   ApiBadgeRoute: ApiBadgeRoute,
   ApiBadgeDotsvgRoute: ApiBadgeDotsvgRoute,
@@ -507,6 +548,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminAnnouncementsRoute: ApiAdminAnnouncementsRoute,
   ApiAdminCheckRoute: ApiAdminCheckRoute,
   ApiAdminMaintenancesRoute: ApiAdminMaintenancesRoute,
+  ApiAdminReportRoute: ApiAdminReportRoute,
   ApiAdminSessionRoute: ApiAdminSessionRoute,
 }
 export const routeTree = rootRouteImport

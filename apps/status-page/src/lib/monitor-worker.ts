@@ -11,6 +11,7 @@ import {
   type LatencySample,
   type Maintenance,
 } from '@flarewatch/shared';
+import { isReportDelivery, type ReportDelivery } from './email-report';
 import { resolveRuntimeEnv } from './runtime-env';
 
 // The status page's only client for the monitor Worker: every MONITOR_WORKER call goes through here.
@@ -235,6 +236,22 @@ export async function checkMonitorNow(id: string, via?: number): Promise<CheckNo
     return { status: response.status, error: body.error };
   }
   throw new Error(`Check now answered ${response.status}`);
+}
+
+/** Emails a finished week to the operator's channels. A refusal keeps the worker's status and reason. */
+export async function emailWeeklyReport(
+  week: string,
+): Promise<ReportDelivery | { status: number; error: string }> {
+  const path = `/report/email?week=${encodeURIComponent(week)}`;
+  const response = await callMonitorWorker(path, { method: 'POST' });
+  if (response.status === 400 || response.status === 404) {
+    const error = await refusalMessage(response);
+    if (error !== null) return { status: response.status, error };
+  }
+  if (!response.ok) throw new Error(`Emailing the report answered ${response.status}`);
+  const delivery: unknown = await response.json();
+  if (!isReportDelivery(delivery)) throw new Error('Monitor worker sent an invalid delivery');
+  return delivery;
 }
 
 /**

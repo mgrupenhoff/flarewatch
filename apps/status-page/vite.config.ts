@@ -8,17 +8,28 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { pageConfig } from '@flarewatch/config';
+import { workerConfig } from '@flarewatch/config/worker';
+import type { ReportSettings } from './src/lib/report-settings';
 import { pageConfig as e2ePublic } from './tests/e2e/config/public';
 import { pageConfig as e2ePrivate } from './tests/e2e/config/private';
+import { workerConfig as e2eWorker } from './tests/e2e/config/worker';
 
 // Browser-test builds swap in test monitors, a test sign-in provider and a Partner page
 // group; FLAREWATCH_E2E=private also makes the page private.
 const e2e = process.env.FLAREWATCH_E2E;
 const e2eConfig = path.resolve(import.meta.dirname, 'tests/e2e/config');
 const page = e2e ? (e2e === 'private' ? e2ePrivate : e2ePublic) : pageConfig;
+const { notification } = e2e ? e2eWorker : workerConfig;
+const reportSettings: ReportSettings = {
+  day: notification?.weeklyReport?.day,
+  timeZone: notification?.timeZone ?? 'UTC',
+};
 
 const config = defineConfig({
-  define: { __PAGE_TIMEZONE__: JSON.stringify(page.timezone ?? null) },
+  define: {
+    __PAGE_TIMEZONE__: JSON.stringify(page.timezone ?? null),
+    __REPORT_SETTINGS__: JSON.stringify(reportSettings),
+  },
   plugins: [
     devtools(),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
