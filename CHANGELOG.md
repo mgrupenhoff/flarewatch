@@ -6,6 +6,7 @@ All notable changes to FlareWatch will be documented in this file.
 
 ### Added
 
+- Set `mcp: true` in `packages/config/src/access.ts` to let people sign MCP apps on their computer in to `/mcp`, with the password or a provider. Each app sees what its person sees on the page, private-only status pages included. `/mcp` then needs sign-in on public status pages too. Without the setting, `/mcp` works as before. See [Connect an AI agent](docs/status-page.md#connect-an-ai-agent).
 - As the operator, open **Report** to see how each finished week went: monitors with problems, uptime against the week before, downtime, incidents and heartbeat runs. Set `notification.weeklyReport` to also get it as a weekly email on each email channel, or press **Email this report** to send one now. See [Weekly report](docs/status-page.md#weekly-report).
 
 ## 3.9.0 - 2026-12-20

@@ -643,6 +643,7 @@ const accessConfigSchema: z.ZodMiniType<SchemaOutput<AccessConfig>> = z
     audiences: z.optional(
       z.record(z.string(), z.object({ members: accessRules, groups: z.array(z.string()) })),
     ),
+    mcp: optionalBoolean('mcp'),
   })
   .check(
     z.refine(

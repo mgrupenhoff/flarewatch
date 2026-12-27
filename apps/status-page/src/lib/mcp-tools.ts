@@ -30,14 +30,13 @@ export const mcpTools = [
   {
     name: 'list_monitors',
     description:
-      'List published monitors with IDs, groups, current status, displayed uptime and open incidents.',
+      'List every monitor you can see, with IDs, groups, current status, displayed uptime and open incidents.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'get_monitor',
-    description:
-      'Read one published monitor and its newest 10 incidents. Use an ID from list_monitors.',
+    description: 'Read one monitor and its newest 10 incidents. Use an ID from list_monitors.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', minLength: 1 } },
@@ -48,7 +47,7 @@ export const mcpTools = [
   },
   {
     name: 'list_incidents',
-    description: `Read recent published incidents, newest first. Optionally filter by monitor ID. Default limit: ${MAX_INCIDENTS}.`,
+    description: `Read recent incidents, newest first. Optionally filter by monitor ID. Default limit: ${MAX_INCIDENTS}.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -178,5 +177,5 @@ export function callStatusTool(name: string, args: ToolArgs, snapshot: Snapshot)
     );
   }
   const rows = monitors.map(row);
-  return toolContent({ monitors: rows }, `${rows.length} published monitors.`);
+  return toolContent({ monitors: rows }, `${rows.length} monitors.`);
 }
